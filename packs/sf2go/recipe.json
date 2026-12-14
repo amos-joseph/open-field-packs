@@ -117,6 +117,12 @@
             ]
           }
         ]
+      },
+      {
+        "kind": "memory",
+        "name": "sf2go_more",
+        "bytes": 16777216,
+        "align": 4
       }
     ]
   },

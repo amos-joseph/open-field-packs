@@ -1,6 +1,6 @@
 # sf2go
 
-A synth engine pack for the OP-1 field (Open Field, level 9, OS 1.7.3) that plays SF2 files. It reads any `.sf2` in its folder, `sf2go`, whole into a 16 MiB block and plays its presets. Stereo, up to two zones a note (a stereo pair or a layer). Needs base 41 or later for its memory.
+A synth engine pack for the OP-1 field (Open Field, level 9, OS 1.7.3) that plays SF2 files. It reads any `.sf2` in its folder, `sf2go`, and plays its presets. A file up to 16 MiB is read whole into one block, 256 KiB a frame from base 68 (in one frame before). A larger one (base 68 or newer) brings its pdta into the block, then only the samples of the presets the eight slots pick, into the rest of the block and a second 16 MiB block when the unit can give it, this slot's first, read again when a slot settles on a preset that is not in for 300 ms; what doesn't fit stays silent, and the page says so. Stereo, up to two zones a note (a stereo pair or a layer). Needs base 41 or later for its memory.
 
 | Knob | Name | Shift | Name |
 | --- | --- | --- | --- |

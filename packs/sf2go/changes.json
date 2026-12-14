@@ -4,7 +4,9 @@
       "version": 2,
       "date": "2026-12-14",
       "items": [
-        "Each slot keeps its own disk when you switch between slots."
+        "Each slot keeps its own disk when you switch between slots.",
+        "A disk loads a piece at a time, so the page keeps moving and shows how much is read.",
+        "Disks bigger than 16MB play: sf2go loads just the sounds your slots use."
       ]
     },
     {

@@ -55,7 +55,7 @@
 				"Disconnect and restart the unit.",
 				"On sf2go's page, hold `shift` and turn `blue` to pick the file. It loads when you let go of `shift`."
 			],
-			"There is a 16MB filesize limit on SF2 files."
+			"Disks up to 16MB load whole. Bigger ones (base 68 or newer) load only the sounds your slots use: about 32MB of samples at once, or 16MB when other packs took the memory first."
 		]
 	],
 	"notes": [
@@ -65,7 +65,9 @@
 		[
 			"v2",
 			[
-				"Each slot keeps its own disk when you switch between slots."
+				"Each slot keeps its own disk when you switch between slots.",
+				"A disk loads a piece at a time, so the page keeps moving and shows how much is read.",
+				"Disks bigger than 16MB play: sf2go loads just the sounds your slots use."
 			]
 		],
 		[

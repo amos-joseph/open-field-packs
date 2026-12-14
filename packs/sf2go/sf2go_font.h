@@ -19,7 +19,7 @@ struct SgZone {
 };
 static_assert(sizeof(SgZone) == 64, "a zone is 64 bytes, so that the room for them is counted with a shift");
 
-struct SgPreset { sg_u16 bank, program, zones, spare; sg_u32 first; char name[20]; };
+struct SgPreset { sg_u16 bank, program, zones, ready; sg_u32 first; char name[20]; };
 
 struct SgFont {
     const short* smpl;
@@ -116,23 +116,10 @@ static inline int sg_clamp(int v, int lo, int hi) { return v < lo ? lo : v > hi 
 
 static sg_u32 sg_time(int tc, SgValue scale, sg_u32 most) { return sg_int(sg_mul(scale, sg_cents(tc)), most); }
 
-// Parses the .sf2 that lies in `file` (it stays there: the samples are played from it) and writes the presets and
-// zones into `room` bytes at `table`. Answers 1 when the font has at least one preset that sounds.
-static int sg_parse(SgFont* f, const unsigned char* file, sg_u32 bytes, unsigned char* table, sg_u32 room) {
-    f->presets = f->zones = f->samples = f->banks = 0;
-    f->smpl = 0;
-    if (bytes < 12 || !sg_is(file, "RIFF") || !sg_is(file + 8, "sfbk")) return 0;
-    sg_u32 size = sg_rd32(file + 4);
-    if (size > bytes - 8) size = bytes - 8;
-    if (size < 4) return 0;
-    const unsigned char* body = file + 12;
-    size -= 4;
-    SgChunk sdta = sg_find(body, size, "LIST", "sdta"), pdta = sg_find(body, size, "LIST", "pdta");
-    if (!sdta.at || !pdta.at) return 0;
-    SgChunk smpl = sg_find(sdta.at, sdta.size, "smpl");
-    if (!smpl.at || ((sg_u32)(smpl.at - file) & 1u)) return 0;
-    f->smpl = (const short*)smpl.at;
-    f->samples = smpl.size >> 1;
+// Parses a font's pdta list (its presets, instruments and sample headers), for f->samples samples, and writes the
+// presets and zones into `room` bytes at `table`, each preset ready. Answers 1 when at least one preset sounds.
+static int sg_parse_pdta(SgFont* f, SgChunk pdta, unsigned char* table, sg_u32 room) {
+    f->presets = f->zones = f->banks = 0;
     SgChunk ph = sg_find(pdta.at, pdta.size, "phdr"), pb = sg_find(pdta.at, pdta.size, "pbag"), pg = sg_find(pdta.at, pdta.size, "pgen");
     SgChunk in = sg_find(pdta.at, pdta.size, "inst"), ib = sg_find(pdta.at, pdta.size, "ibag"), ig = sg_find(pdta.at, pdta.size, "igen");
     SgChunk sh = sg_find(pdta.at, pdta.size, "shdr");
@@ -159,6 +146,7 @@ static int sg_parse(SgFont* f, const unsigned char* file, sg_u32 bytes, unsigned
         pr->bank = (sg_u16)sg_rd16(h + 22);
         if (pr->bank > SG_KITS) pr->bank = SG_KITS;
         pr->program = (sg_u16)sg_rd16(h + 20);
+        pr->ready = 1;
         for (int k = 0; k < 20; ++k) pr->name[k] = (char)h[k];
         pr->name[19] = 0;
         pr->first = f->zones;
@@ -256,6 +244,25 @@ static int sg_parse(SgFont* f, const unsigned char* file, sg_u32 bytes, unsigned
         if (f->lookup[b][pr->program] == SG_NONE) f->lookup[b][pr->program] = (sg_u16)p;
     }
     return f->presets > 0;
+}
+
+// Parses the .sf2 that lies whole in `file` (it stays there: the samples are played from it).
+static int sg_parse(SgFont* f, const unsigned char* file, sg_u32 bytes, unsigned char* table, sg_u32 room) {
+    f->presets = f->zones = f->samples = f->banks = 0;
+    f->smpl = 0;
+    if (bytes < 12 || !sg_is(file, "RIFF") || !sg_is(file + 8, "sfbk")) return 0;
+    sg_u32 size = sg_rd32(file + 4);
+    if (size > bytes - 8) size = bytes - 8;
+    if (size < 4) return 0;
+    const unsigned char* body = file + 12;
+    size -= 4;
+    SgChunk sdta = sg_find(body, size, "LIST", "sdta"), pdta = sg_find(body, size, "LIST", "pdta");
+    if (!sdta.at || !pdta.at) return 0;
+    SgChunk smpl = sg_find(sdta.at, sdta.size, "smpl");
+    if (!smpl.at || ((sg_u32)(smpl.at - file) & 1u)) return 0;
+    f->smpl = (const short*)smpl.at;
+    f->samples = smpl.size >> 1;
+    return sg_parse_pdta(f, pdta, table, room);
 }
 
 // The preset for a bank and program: the bank's own, else bank 0's (bank 128's for a kit), else none.

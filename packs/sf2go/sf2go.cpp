@@ -9,7 +9,7 @@ static_assert((int)SG_BEGINS == (int)OP1F_VOICE_BEGINS && (int)SG_ENDS == (int)O
 extern "C" const Op1fCard op1f_card_sf2go OP1F_NAMED("op1f_card_sf2go");
 extern "C" const unsigned op1f_memory_2 OP1F_NAMED("op1f_memory_2");
 
-enum { ASK = 0, POOL = 1, TABLE = 2, VALUES = 8, FRAME_LEVEL_4 = 40, INPUT_LEVEL_2 = 36, BLOCK_LEVEL_9 = 52 };
+enum { ASK = 0, POOL = 1, TABLE = 2, MORE = 4, VALUES = 8, FRAME_LEVEL_4 = 40, INPUT_LEVEL_2 = 36, BLOCK_LEVEL_9 = 52 };
 enum { POOL_BYTES = 16 << 20, TABLE_BYTES = 1 << 20, DISKS = 64, NAME = 40 };
 
 static volatile u32 sounding;
@@ -57,9 +57,9 @@ static SgFont font;
 static struct {
     char names[2560];
     char disk[DISKS][NAME];
-    u32 disks, listed, pick, loaded, want, phase, failed, was_disk, was_shift, bytes;
+    u32 disks, listed, pick, loaded, want, phase, failed, was_disk, was_shift, bytes, done, big;
     char loaded_name[NAME], want_name[NAME];
-    unsigned char *pool, *table;
+    unsigned char *pool, *table, *more;
 } io;
 
 // Which preset each slot plays, from its values as set: the audio thread reads it at each note's start.
@@ -70,6 +70,7 @@ static void pick_presets() {
         if (io.loaded && op1f_param_get(&op1f_card_sf2go, ASK, s, SG_SOUND, &w[SG_SOUND]) == 0 &&
             op1f_param_get(&op1f_card_sf2go, ASK, s, SG_BANK, &w[SG_BANK]) == 0)
             p = sg_pick(&font, w);
+        if (p != (u32)SG_NONE && !font.preset[p].ready) p = (u32)SG_NONE;
         slot_preset[s] = p;
     }
 }
@@ -137,35 +138,254 @@ static void ask_load(const char* name) {
     io.want = 1;
 }
 
-// A load takes three frames: the voices are told to stop, the next frame shows the reading dialog, and the one after
-// reads the file whole into the pool and parses it (the display waits for that frame).
+// Base 68 reads a file a part a frame; an older base leaves these at 0, and the file is read whole in one frame.
+extern "C" const unsigned op1f_read_part_1 OP1F_NAMED("op1f_read_part_1") __attribute__((weak));
+extern "C" int op1f_read_part(const Op1fCard* card, unsigned folder, const char* name, unsigned offset, void* buffer, unsigned bytes) OP1F_NAMED("op1f_read_part") __attribute__((weak));
+
+static int parts() { return &op1f_read_part_1 && &op1f_read_part; }
+
+// The next part into the pool: the bytes of the whole file once its end is reached, OP1F_NOT_NOW while more is to come.
+static int read_more() {
+    if (io.done < (u32)POOL_BYTES) {
+        u32 ask = (u32)POOL_BYTES - io.done;
+        if (ask > (u32)OP1F_READ_PART_FRAME) ask = (u32)OP1F_READ_PART_FRAME;
+        int got = op1f_read_part(&op1f_card_sf2go, 0, io.want_name, io.done, io.pool + io.done, ask);
+        if (got < 0) return got;
+        io.done += (u32)got;
+        return (u32)got < ask ? (int)io.done : OP1F_NOT_NOW;
+    }
+    unsigned char more;
+    int got = op1f_read_part(&op1f_card_sf2go, 0, io.want_name, io.done, &more, 1);
+    return got < 0 ? got : got ? OP1F_TOO_LARGE : (int)io.done;
+}
+
+// A font larger than the pool: its pdta at the pool's start, and only the samples the slots' presets play after it.
+enum { RANGES = 1024, ABSENT = 0xffffffffu, SETTLE_MS = 300 };
+static struct {
+    u32 file, smpl, samples, pdta, pdta_bytes, area, ranges, range, need[8], needs, sig, since, partial, total;
+    struct { u32 from, to, at; } r[RANGES];
+} big;
+
+static int read_at(u32 offset, void* to, u32 bytes) { return op1f_read_part(&op1f_card_sf2go, 0, io.want_name, offset, to, bytes); }
+
+// Walks the file's chunks: answers 1 when it is larger than the pool and its pdta and samples were found, 0 when it
+// fits (or is not a font: the whole read says so), or below 0.
+static int look() {
+    unsigned char h[12];
+    int got = read_at(0, h, 12);
+    if (got < 0) return got;
+    if (got < 12 || !sg_is(h, "RIFF") || !sg_is(h + 8, "sfbk")) return 0;
+    big.file = sg_rd32(h + 4) + 8u;
+    if (big.file <= (u32)POOL_BYTES) return 0;
+    big.smpl = big.pdta = 0;
+    u32 o = 12;
+    for (int k = 0; k < 16 && o + 12 <= big.file; ++k) {
+        got = read_at(o, h, 12);
+        if (got < 0) return got;
+        if (got < 12) break;
+        u32 n = sg_rd32(h + 4);
+        if (sg_is(h, "LIST") && sg_is(h + 8, "sdta")) {
+            unsigned char c[8];
+            got = read_at(o + 12, c, 8);
+            if (got < 0) return got;
+            if (got == 8 && sg_is(c, "smpl")) { big.smpl = o + 20; big.samples = sg_rd32(c + 4) >> 1; }
+        } else if (sg_is(h, "LIST") && sg_is(h + 8, "pdta") && n >= 4) {
+            big.pdta = o + 12;
+            big.pdta_bytes = n - 4;
+        }
+        o += 8u + n + (n & 1u);
+    }
+    if (!big.smpl || !big.pdta || (big.smpl & 1u) || big.pdta_bytes > (u32)POOL_BYTES - (1u << 20)) return OP1F_TOO_LARGE;
+    return 1;
+}
+
+static int parse_pdta() {
+    font.samples = big.samples;
+    return sg_parse_pdta(&font, SgChunk{io.pool, big.pdta_bytes}, io.table, (u32)TABLE_BYTES);
+}
+
+// The presets the slots pick, this slot's first; answers 1 once one that is not ready has been asked for a while.
+static int wanting() {
+    u32 n = 0, sig = 0, missing = 0;
+    for (u32 k = 0; k < 8u; ++k) {
+        u32 s = (slot_now + k) & 7u;
+        int w[VALUES] = {0};
+        if (op1f_param_get(&op1f_card_sf2go, ASK, s, SG_SOUND, &w[SG_SOUND]) != 0 ||
+            op1f_param_get(&op1f_card_sf2go, ASK, s, SG_BANK, &w[SG_BANK]) != 0) continue;
+        u32 p = sg_pick(&font, w), i = 0;
+        if (p == (u32)SG_NONE) continue;
+        while (i < n && big.need[i] != p) ++i;
+        if (i < n) continue;
+        big.need[n++] = p;
+        sig = sig * 31u + p + 1u;
+        if (!font.preset[p].ready) missing = 1;
+    }
+    big.needs = n;
+    if (!missing) { big.sig = 0; return 0; }
+    u32 ms = op1f_ms();
+    if (sig != big.sig) { big.sig = sig; big.since = ms; return 0; }
+    return ms - big.since >= (u32)SETTLE_MS;
+}
+
+// Lays out the samples of the presets wanted, in order, as far as they fit, and points their zones there.
+static void plan() {
+    parse_pdta();
+    for (u32 p = 0; p < font.presets; ++p) font.preset[p].ready = 0;
+    big.ranges = 0;
+    for (u32 i = 0; i < big.needs; ++i) {
+        const SgPreset* pr = &font.preset[big.need[i]];
+        for (u32 z = 0; z < pr->zones; ++z) {
+            const SgZone* zn = &font.zone[pr->first + z];
+            u32 k = 0;
+            while (k < big.ranges && (zn->start > big.r[k].to || zn->end < big.r[k].from)) ++k;
+            if (k < big.ranges) {
+                if (zn->start < big.r[k].from) big.r[k].from = zn->start;
+                if (zn->end > big.r[k].to) big.r[k].to = zn->end;
+            } else if (big.ranges < (u32)RANGES) {
+                big.r[big.ranges].from = zn->start;
+                big.r[big.ranges++].to = zn->end;
+            }
+        }
+    }
+    // the samples go after the pdta, then into the second block if the unit gave it; the voices count from the lower
+    const unsigned char* first = io.pool + ((big.pdta_bytes + 3u) & ~3u);
+    const unsigned char* base = io.more && io.more < first ? io.more : first;
+    font.smpl = (const short*)base;
+    u32 at[2] = {(u32)(first - base) >> 1, io.more ? (u32)(io.more - base) >> 1 : 0};
+    u32 left[2] = {big.area, io.more ? (u32)POOL_BYTES >> 1 : 0};
+    big.partial = 0;
+    for (u32 k = 0; k < big.ranges; ++k) {
+        u32 len = big.r[k].to - big.r[k].from, b = len <= left[0] ? 0u : 1u;
+        if (len <= left[b]) { big.r[k].at = at[b]; at[b] += len; left[b] -= len; }
+        else big.r[k].at = ABSENT;
+    }
+    for (u32 i = 0; i < big.needs; ++i) {
+        SgPreset* pr = &font.preset[big.need[i]];
+        pr->ready = 1;
+        for (u32 z = 0; z < pr->zones; ++z) {
+            SgZone* zn = &font.zone[pr->first + z];
+            u32 k = 0;
+            while (k < big.ranges && (big.r[k].at == ABSENT || zn->start < big.r[k].from || zn->end > big.r[k].to)) ++k;
+            if (k == big.ranges) {
+                zn->key_lo = 127;
+                zn->key_hi = 0;
+                if (i == 0) big.partial = 1;
+                continue;
+            }
+            u32 d = big.r[k].from - big.r[k].at;
+            zn->start -= d;
+            zn->end -= d;
+            if (zn->mode) { zn->loop_start -= d; zn->loop_end -= d; }
+        }
+    }
+    big.range = 0;
+    big.total = 0;
+    io.done = 0;
+}
+
+// Reads the planned samples, as much as a frame allows: answers 1 when all are in.
+static int read_samples() {
+    u32 budget = (u32)OP1F_READ_PART_FRAME;
+    while (big.range < big.ranges) {
+        u32 from = big.r[big.range].from, bytes = (big.r[big.range].to - from) << 1, at = big.r[big.range].at;
+        if (at == ABSENT || io.done >= bytes) { big.range = big.range + 1; io.done = 0; continue; }
+        u32 ask = bytes - io.done;
+        if (ask > budget) ask = budget;
+        if (!ask) return 0;
+        int got = read_at(big.smpl + (from << 1) + io.done, (unsigned char*)font.smpl + (at << 1) + io.done, ask);
+        if (got == OP1F_NOT_NOW) return 0;
+        if (got <= 0) { op1f_log(2, "../src/main/sf2go.cpp", 1, "sf2go: %s samples could not be read (%d)", io.loaded_name, got); io.done = bytes; continue; }
+        io.done += (u32)got;
+        big.total += (u32)got;
+        budget -= (u32)got;
+        if ((u32)got < ask) io.done = bytes;
+    }
+    return 1;
+}
+
+enum { P_IDLE, P_STOP, P_LOOK, P_WHOLE, P_INDEX, P_HUSH, P_SAMPLES };
+
+static void stop_voices(u32 phase) {
+    sg_font = 0;
+    for (u32 s = 0; s < 8u; ++s) slot_preset[s] = (u32)SG_NONE;
+    io.phase = phase;
+}
+
+static void loaded(u32 bytes) {
+    io.loaded = 1;
+    io.bytes = bytes;
+    io.failed = 0;
+    sg_number = sg_number + 1u;
+    pick_presets();
+    sg_font = &font;
+    int at = disk_index(io.loaded_name);
+    if (at >= 0) io.pick = (u32)at;
+}
+
+static void not_loaded(int got) {
+    io.phase = P_IDLE;
+    io.failed = got == OP1F_TOO_LARGE ? 2u : 1u;
+    op1f_log(2, "../src/main/sf2go.cpp", 1, "sf2go: %s could not be loaded (%d)", io.loaded_name, got);
+}
+
+// A load: the voices are told to stop, the next frame shows the reading dialog, then the file comes into the pool a
+// part a frame (whole in one frame on a base before 68) and is parsed. A font larger than the pool brings its pdta,
+// then the samples of the presets the slots want, again whenever a slot settles on one that is not in.
 static void step_load() {
-    if (io.phase == 0) {
-        if (!io.want) return;
-        io.want = 0;
-        sg_font = 0;
-        for (u32 s = 0; s < 8u; ++s) slot_preset[s] = (u32)SG_NONE;
-        io.phase = 1;
+    switch (io.phase) {
+    case P_IDLE:
+        if (io.want) { io.want = 0; stop_voices(P_STOP); }
+        else if (io.loaded && io.big && wanting()) stop_voices(P_HUSH);
+        return;
+    case P_STOP:
+        io.done = 0;
+        io.loaded = io.big = 0;
+        copy(io.loaded_name, io.want_name, NAME);
+        io.phase = parts() ? P_LOOK : P_WHOLE;
+        return;
+    case P_LOOK: {
+        int got = look();
+        if (got == OP1F_NOT_NOW) return;
+        if (got < 0) { not_loaded(got); return; }
+        io.phase = got ? P_INDEX : P_WHOLE;
         return;
     }
-    if (io.phase == 1) { io.phase = 2; return; }
-    int got = op1f_read(&op1f_card_sf2go, 0, io.want_name, io.pool, (u32)POOL_BYTES);
-    if (got == OP1F_NOT_NOW) return;
-    io.phase = 0;
-    io.loaded = 0;
-    copy(io.loaded_name, io.want_name, NAME);
-    if (got > 0 && sg_parse(&font, io.pool, (u32)got, io.table, (u32)TABLE_BYTES)) {
-        io.loaded = 1;
-        io.bytes = (u32)got;
-        io.failed = 0;
+    case P_WHOLE: {
+        int got = parts() ? read_more() : op1f_read(&op1f_card_sf2go, 0, io.want_name, io.pool, (u32)POOL_BYTES);
+        if (got == OP1F_NOT_NOW) return;
+        if (got > 0 && sg_parse(&font, io.pool, (u32)got, io.table, (u32)TABLE_BYTES)) { io.phase = P_IDLE; loaded((u32)got); }
+        else not_loaded(got);
+        return;
+    }
+    case P_INDEX: {
+        u32 ask = big.pdta_bytes - io.done;
+        if (ask > (u32)OP1F_READ_PART_FRAME) ask = (u32)OP1F_READ_PART_FRAME;
+        int got = ask ? read_at(big.pdta + io.done, io.pool + io.done, ask) : 0;
+        if (got == OP1F_NOT_NOW) return;
+        if (got < 0) { not_loaded(got); return; }
+        io.done += (u32)got;
+        if ((u32)got == ask && io.done < big.pdta_bytes) return;
+        if (io.done < big.pdta_bytes || !parse_pdta()) { not_loaded(0); return; }
+        big.area = ((u32)POOL_BYTES - ((big.pdta_bytes + 3u) & ~3u)) >> 1;
+        for (u32 p = 0; p < font.presets; ++p) font.preset[p].ready = 0;
+        big.sig = 0;
+        big.partial = 0;
+        io.big = 1;
+        io.phase = P_IDLE;
+        loaded(big.file);
+        return;
+    }
+    case P_HUSH:
+        plan();
+        io.phase = P_SAMPLES;
+        return;
+    case P_SAMPLES:
+        if (!read_samples()) return;
+        io.phase = P_IDLE;
         sg_number = sg_number + 1u;
         pick_presets();
         sg_font = &font;
-        int at = disk_index(io.loaded_name);
-        if (at >= 0) io.pick = (u32)at;
-    } else {
-        io.failed = got == OP1F_TOO_LARGE ? 2u : 1u;
-        op1f_log(2, "../src/main/sf2go.cpp", 1, "sf2go: %s could not be loaded (%d)", io.loaded_name, got);
+        return;
     }
 }
 
@@ -308,6 +528,15 @@ static void number(char* out, int v) {
     copy(out, s, 4);
 }
 
+static void size_text(char* line, u32 bytes) {
+    u32 kb = bytes >> 10;
+    number(line, (int)(kb < 1024u ? kb : kb >> 10));
+    u32 n = 0;
+    while (line[n]) ++n;
+    if (kb < 1024u) copy(line + n, " KB", 4);
+    else { line[n] = '.'; line[n + 1] = (char)('0' + (((kb & 1023u) * 10u) >> 10)); copy(line + n + 2, " MB", 4); }
+}
+
 static void clip(char* out, const char* s, u32 most) {
     u32 n = 0;
     while (s[n] && n < most) { out[n] = s[n]; ++n; }
@@ -414,18 +643,17 @@ static void paint(const Op1fFrame* now, const int* v) {
     text(19, 4, line, TEXT);
     int right = 474;
     if (io.loaded) {
-        u32 kb = io.bytes >> 10;
-        number(line, (int)(kb < 1024u ? kb : kb >> 10));
-        u32 n = 0;
-        while (line[n]) ++n;
-        if (kb < 1024u) copy(line + n, " KB", 4);
-        else { line[n] = '.'; line[n + 1] = (char)('0' + (((kb & 1023u) * 10u) >> 10)); copy(line + n + 2, " MB", 4); }
+        size_text(line, io.bytes);
         right -= width(line);
         text(right, 4, line, SUB0);
         right -= 12;
     }
     u32 on = sounding;
     for (int i = 5; i >= 0; --i) { right -= 6; box(right, 5, 4, 5, (on >> i) & 1u ? MAUVE : SURF1); }
+    if (io.big && big.partial && !io.phase) {
+        static const char part[] = "Only part fits";
+        text(right - 10 - width(part), 4, part, RED);
+    }
 
     int bsel = clamp(v[SG_BANK], 0, SG_KITS);
     auto banks = [&]() {
@@ -563,6 +791,11 @@ static void paint(const Op1fFrame* now, const int* v) {
         clip(n + 8, io.want_name, 22);
         text(144, 104, n, TEXT);
         bevel(144, 118, 192, 12, BASE, 0);
+        u32 read = io.phase == (u32)P_SAMPLES ? big.total : io.done;
+        if (read) {
+            size_text(n, read);
+            text(240 - (width(n) >> 1), 120, n, SUB0);
+        }
     }
     if (shown_how & (u32)OP1F_SHOWN_OFF) {
         win(150, 90, 180, 40, "sf2go", 1);
@@ -583,6 +816,7 @@ extern "C" void sf2go_frame(const Op1fFrame* now) {
     }
     if (!io.pool) io.pool = (unsigned char*)op1f_memory(&op1f_card_sf2go, POOL);
     if (!io.table) io.table = (unsigned char*)op1f_memory(&op1f_card_sf2go, TABLE);
+    if (!io.more) io.more = (unsigned char*)op1f_memory(&op1f_card_sf2go, MORE);
 
     if (now->disk) { io.was_disk = 1; return; }
     if (io.was_disk) { io.was_disk = 0; io.listed = 0; }

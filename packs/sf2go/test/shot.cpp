@@ -39,9 +39,8 @@ extern "C" unsigned op1f_ms() { return ms; }
 extern "C" void op1f_log(int, const char*, int, const char*, ...) {}
 extern "C" int op1f_page_stand_in(const Op1fCard*, unsigned, void*) { return 1; }
 extern "C" void* op1f_memory(const Op1fCard*, unsigned ask) {
-    static void* m[3];
-    if (!m[ask]) m[ask] = calloc(ask == 1 ? 16u << 20 : 1u << 20, 1);
-    return m[ask];
+    static unsigned char* m = (unsigned char*)calloc(33u << 20, 1);
+    return ask == 1 ? m + (17u << 20) : ask == 2 ? m + (16u << 20) : ask == 4 ? m : 0;
 }
 static const char NAMES[] = "PocketSongsGM.sf2\0my kit.sf2\0piano.sf2\0";
 extern "C" int op1f_list(const Op1fCard*, unsigned, char* names, unsigned room) { memcpy(names, NAMES, sizeof NAMES); return 3; }
@@ -50,6 +49,17 @@ extern "C" int op1f_read(const Op1fCard*, unsigned, const char* name, void* buf,
     FILE* f = fopen(font_path, "rb");
     if (!f) return OP1F_NO_FILE;
     int n = (int)fread(buf, 1, room, f);
+    fclose(f);
+    return n;
+}
+extern "C" const unsigned op1f_read_part_1 = 1;
+extern "C" int op1f_read_part(const Op1fCard*, unsigned, const char* name, unsigned offset, void* buf, unsigned bytes) {
+    if (bytes > OP1F_READ_PART_FRAME) return OP1F_TOO_LARGE;
+    if (strcmp(name, "PocketSongsGM.sf2")) return OP1F_NO_FILE;
+    FILE* f = fopen(font_path, "rb");
+    if (!f) return OP1F_NO_FILE;
+    fseek(f, offset, SEEK_SET);
+    int n = (int)fread(buf, 1, bytes, f);
     fclose(f);
     return n;
 }

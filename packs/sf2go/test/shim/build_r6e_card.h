@@ -5,7 +5,7 @@
 enum { OP1F_SHOWN_UP = 1, OP1F_SHOWN_OFF = 2 };
 enum { OP1F_TURN = 4 };
 enum { OP1F_VOICE_BEGINS = 1, OP1F_VOICE_ENDS = 2, OP1F_VOICE_FRESH = 4 };
-enum { OP1F_NO_FILE = -1, OP1F_TOO_LARGE = -2, OP1F_NOT_NOW = -3 };
+enum { OP1F_NO_FILE = -1, OP1F_TOO_LARGE = -2, OP1F_NOT_NOW = -3, OP1F_READ_PART_FRAME = 256 << 10 };
 enum { OP1F_KEEP_SYNTH = 1, OP1F_KEPT_SAVED = 3 };
 struct Op1fCard { unsigned mark; };
 struct Op1fFrame { unsigned bytes, frame, ms, mode, screen, shift, popup; const Op1fCard* page; unsigned disk; void* canvas; };

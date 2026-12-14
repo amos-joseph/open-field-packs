@@ -35,7 +35,7 @@ hold `shift`
 5. Disconnect and restart the unit.
 6. On sf2go's page, hold `shift` and turn `blue` to pick the file. It loads when you let go of `shift`.
 
-> There is a 16MB filesize limit on SF2 files.
+> Disks up to 16MB load whole. Bigger ones (base 68 or newer) load only the sounds your slots use: about 32MB of samples at once, or 16MB when other packs took the memory first.
 
 ## Good to know
 
