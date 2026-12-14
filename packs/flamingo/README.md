@@ -1,6 +1,6 @@
 # flamingo
 
-A flanger effect pack for the OP-1 field (Open Field, level 10, OS 1.7.3). It rides `cwo` in the effect lists of synths, drums and the master (shift + T3, or the mixer for the master), and on `fx train` wagons. Stereo, 5,184 bytes of working memory a place.
+A flanger effect pack for the OP-1 field (Open Field, level 10, OS 1.7.3, base 65 or newer). It rides `cwo` in the effect lists of synths, drums and the master (shift + T3, or the mixer for the master), and on `fx train` wagons. Stereo, 5,184 bytes of working memory a place.
 
 | Knob | Name | Range |
 | --- | --- | --- |
@@ -9,7 +9,7 @@ A flanger effect pack for the OP-1 field (Open Field, level 10, OS 1.7.3). It ri
 | grey | depth | 0 to 100: how far the sweep goes |
 | red | color | 0 to 100: 50 is a plain flange; below it hollow and darker (negative feedback), above it brighter and more metallic (positive feedback), shown as -100 to +100 |
 
-With shift held on its page (T3), the same knobs turn four more values, kept with the sound (synth and drum presets and slots, the master, and each wagon):
+With shift held on its page (T3), the same knobs turn four more values, kept with the sound (synth and drum presets and slots, the master, and each wagon). They are base 65 more values, so the LFO page (T4) and LFO layers can move them (not on a wagon):
 
 | Knob | Name | Range |
 | --- | --- | --- |

@@ -17,6 +17,10 @@ static const char KEY[] = "laundromat_shift";
 extern "C" void laundromat_process(const Op1fEffectBlock* now) OP1F_NAMED("laundromat_process");
 extern "C" void laundromat_process(const Op1fEffectBlock* now) {
     if (now->bytes < (u32)BLOCK_LEVEL_8 || !now->state || now->frames < (u32)LA_FRAMES) return;
+    unsigned more_count = 0;
+    const int* more = op1f_more_of_effect(now, &more_count);
+    if (more && more_count >= (u32)LA_EXTRAS && now->place < (u32)OP1F_PLACE_HOSTED)
+        for (int k = 0; k < LA_EXTRAS; ++k) la_extra[now->place][k] = more[k] + 1;
     la_process(now->place, (LaState*)now->state, now->values, now->period, now->on, now->fresh, now->left, now->right);
 }
 
@@ -90,6 +94,15 @@ static void read_kept(u32 place) {
     // Version 1 kept four: temp, wobble, load and spin.
     if (k == 4) { found[4] = found[3]; found[3] = 0; k = LA_EXTRAS; }
     for (int j = 0; j < LA_EXTRAS; ++j) la_extra[place][j] = k == LA_EXTRAS ? clamp(found[j], 0, LA_HIGH[LA_TEMP + j] + 1) : 0;
+    if (place >= (u32)OP1F_PLACE_HOSTED) return;
+    int moved = k == LA_EXTRAS;
+    for (int j = 0; j < LA_EXTRAS; ++j)
+        if (moved && op1f_more_set(&op1f_card_laundromat, ASK, place, (u32)j, la_extra_of(place, j)) != 0) moved = 0;
+    if (moved) op1f_value_set(&op1f_card_laundromat, (u32)where, which, KEY, 0);
+    for (int j = 0; j < LA_EXTRAS; ++j) {
+        int v = 0;
+        if (op1f_more_get(&op1f_card_laundromat, ASK, place, (u32)j, &v) == 0) la_extra[place][j] = v + 1;
+    }
 }
 
 static void put_number(char* out, int n) {
@@ -472,15 +485,19 @@ static void step_knobs(u32 where) {
         if (!ticks || where >= (u32)LA_PLACES) continue;
         shift_ticks[k] = shift_ticks[k] - ticks;
         int high = LA_HIGH[LA_TEMP + k];
-        la_extra[where][k] = clamp(la_extra_of(where, k) + ticks, 0, high) + 1;
-        changed = 1;
+        int was = la_extra_of(where, k);
+        if (where < (u32)OP1F_PLACE_HOSTED) op1f_more_get(&op1f_card_laundromat, ASK, where, (u32)k, &was);
+        la_extra[where][k] = clamp(was + ticks, 0, high) + 1;
+        if (where < (u32)OP1F_PLACE_HOSTED) op1f_more_set(&op1f_card_laundromat, ASK, where, (u32)k, la_extra[where][k] - 1);
+        else changed = 1;
     }
     u32 clicks = spin_clicks;
     if (clicks && where < (u32)LA_PLACES) {
         spin_clicks = spin_clicks - clicks;
         if (clicks & 1u) {
             la_extra[where][LA_SPIN - LA_TEMP] = (la_extra_of(where, LA_SPIN - LA_TEMP) ? 0 : 1) + 1;
-            changed = 1;
+            if (where < (u32)OP1F_PLACE_HOSTED) op1f_more_set(&op1f_card_laundromat, ASK, where, (u32)(LA_SPIN - LA_TEMP), la_extra[where][LA_SPIN - LA_TEMP] - 1);
+            else changed = 1;
         }
     }
     if (changed) write_kept(where);

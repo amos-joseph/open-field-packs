@@ -25,3 +25,5 @@ hold `shift`
 - `ochre` **mid**: the mids' level, the same way.
 - `grey` **high**: the highs' level, the same way.
 - `orange` **mix**: how much of the effect you hear.
+
+The LFO (T4) can move these too.

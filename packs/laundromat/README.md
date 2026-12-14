@@ -1,6 +1,6 @@
 # laundromat
 
-A delay effect pack for the OP-1 field (Open Field, level 10, OS 1.7.3) whose echoes scatter into reverb. Each echo goes back through a chain of allpasses, so the first repeat is clean and every one after it more washed out, until the tail is a reverb. It rides `delay` in the effect lists of synths, drums and the master (shift + T3, or the mixer for the master), and on `fx train` wagons. Its echoes ring out when it is switched off. 137,820 bytes of working memory a place.
+A delay effect pack for the OP-1 field (Open Field, level 10, OS 1.7.3, base 65 or newer) whose echoes scatter into reverb. Each echo goes back through a chain of allpasses, so the first repeat is clean and every one after it more washed out, until the tail is a reverb. It rides `delay` in the effect lists of synths, drums and the master (shift + T3, or the mixer for the master), and on `fx train` wagons. Its echoes ring out when it is switched off. 137,820 bytes of working memory a place.
 
 | Knob | Name | Range |
 | --- | --- | --- |
@@ -9,7 +9,7 @@ A delay effect pack for the OP-1 field (Open Field, level 10, OS 1.7.3) whose ec
 | grey | soak | 0 to 100: feedback, how long the echoes last; near the top the loop rings |
 | red | rinse | 0 to 100: how much wash goes over the dry sound, which always stays whole. At 100 the first echo is as loud as the sound. Click: spin, on or off |
 
-With shift held on its page (T3), the same knobs turn four more, kept with the sound (synth and drum presets and slots, the master, and each wagon), as spin is:
+With shift held on its page (T3), the same knobs turn four more, kept with the sound (synth and drum presets and slots, the master, and each wagon), as spin is. They are base 65 more values, so the LFO page (T4) and LFO layers can move them (not on a wagon):
 
 | Knob | Name | Range |
 | --- | --- | --- |

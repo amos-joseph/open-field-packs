@@ -20,5 +20,5 @@
 		["track", "a slow, wandering drift, like bad tracking."],
 		["width", "how wide it sits between left and right."]
 	],
-	"changelog": [["v3", ["Knobs step by one turned slowly and speed up when cranked."]], ["v2", ["T3 screen UI improvements and performance fixes.", "Fix stuck pixels along the top of the T3 screen.", "Fix clicks in modes I and II at high track.", "Low end stays at full level at any mix.", "Mode changes glide instead of zipping."]], ["v1", ["First release."]]]
+	"changelog": [["v4", ["Shift values save with the sound and the LFO (T4) can move them. Needs base 65 or newer."]], ["v3", ["Knobs step by one turned slowly and speed up when cranked."]], ["v2", ["T3 screen UI improvements and performance fixes.", "Fix stuck pixels along the top of the T3 screen.", "Fix clicks in modes I and II at high track.", "Low end stays at full level at any mix.", "Mode changes glide instead of zipping."]], ["v1", ["First release."]]]
 }

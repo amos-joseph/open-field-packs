@@ -21,6 +21,10 @@ static volatile u32 blocks;
 extern "C" void smash_process(const Op1fEffectBlock* now) OP1F_NAMED("smash_process");
 extern "C" void smash_process(const Op1fEffectBlock* now) {
     if (now->bytes < (u32)BLOCK_LEVEL_8 || !now->state || now->frames < (u32)SM_FRAMES) return;
+    unsigned more_count = 0;
+    const int* more = op1f_more_of_effect(now, &more_count);
+    if (more && more_count >= (u32)KNOBS && now->place < (u32)OP1F_PLACE_HOSTED)
+        for (int k = 0; k < KNOBS; ++k) sm_extra[now->place][k] = more[k] + 1;
     u32 at = blocks + 1;
     blocks = at;
     sm_process(now->place, (SmState*)now->state, now->values, now->fresh, at, now->left, now->right);
@@ -92,6 +96,15 @@ static void read_kept(u32 place) {
         else if (in) { found[k++] = minus ? 0 : n + 1; n = in = minus = 0; }
     }
     for (int j = 0; j < KNOBS; ++j) sm_extra[place][j] = k == KNOBS ? (found[j] > 101 ? 101 : found[j]) : 0;
+    if (place >= (u32)OP1F_PLACE_HOSTED) return;
+    int moved = k == KNOBS;
+    for (int j = 0; j < KNOBS; ++j)
+        if (moved && op1f_more_set(&op1f_card_smash, ASK, place, (u32)j, sm_extra_of(place, j)) != 0) moved = 0;
+    if (moved) op1f_value_set(&op1f_card_smash, (u32)where, which, KEY, 0);
+    for (int j = 0; j < KNOBS; ++j) {
+        int v = 0;
+        if (op1f_more_get(&op1f_card_smash, ASK, place, (u32)j, &v) == 0) sm_extra[place][j] = v + 1;
+    }
 }
 
 static void put_number(char* out, int n) {
@@ -440,8 +453,11 @@ static void step_knobs(u32 where) {
         int ticks = shift_ticks[k];
         if (!ticks || where >= (u32)SM_PLACES) continue;
         shift_ticks[k] = shift_ticks[k] - ticks;
-        sm_extra[where][k] = sm_pick(sm_extra_of(where, k) + ticks, 0, 100) + 1;
-        changed = 1;
+        int was = sm_extra_of(where, k);
+        if (where < (u32)OP1F_PLACE_HOSTED) op1f_more_get(&op1f_card_smash, ASK, where, (u32)k, &was);
+        sm_extra[where][k] = sm_pick(was + ticks, 0, 100) + 1;
+        if (where < (u32)OP1F_PLACE_HOSTED) op1f_more_set(&op1f_card_smash, ASK, where, (u32)k, sm_extra[where][k] - 1);
+        else changed = 1;
     }
     if (changed) write_kept(where);
 }

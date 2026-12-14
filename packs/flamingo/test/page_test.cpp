@@ -1,3 +1,4 @@
+#include <array>
 #include "../flamingo.cpp"
 #include <cassert>
 #include <cmath>
@@ -94,8 +95,31 @@ extern "C" int op1f_value_get(const Op1fCard*, unsigned where, unsigned which, c
     return (int)it->second.size();
 }
 extern "C" int op1f_value_set(const Op1fCard*, unsigned where, unsigned which, const char* key, const char* text) {
-    kept_text[slot(where, which, key)] = text;
+    if (!text) kept_text.erase(slot(where, which, key));
+    else kept_text[slot(where, which, key)] = text;
     return 0;
+}
+static std::map<unsigned, std::array<int, 5>> more_vals;
+extern "C" int op1f_more_get(const Op1fCard*, unsigned, unsigned place, unsigned i, int* out) {
+    if (!more_vals.count(place))
+        for (int k = 0; k < KNOBS; ++k) more_vals[place][k] = FL_START[FL_MANUAL + k];
+    *out = more_vals[place][i];
+    return 0;
+}
+extern "C" int op1f_more_set(const Op1fCard* c, unsigned a, unsigned place, unsigned i, int v) {
+    int was = 0;
+    op1f_more_get(c, a, place, i, &was);
+    more_vals[place][i] = v;
+    return 0;
+}
+static std::string more_text(unsigned place) {
+    std::string t = "[";
+    for (int k = 0; k < KNOBS; ++k) {
+        int v = 0;
+        op1f_more_get(nullptr, 0, place, (unsigned)k, &v);
+        t += std::to_string(v) + (k + 1 < KNOBS ? "," : "]");
+    }
+    return t;
 }
 
 static const unsigned PLACE = 2;
@@ -219,8 +243,8 @@ int main(int argc, char** argv) {
     turn.turn = -1024;
     assert(flamingo_input(&turn) == 1);
     play(1, 1 << 28);
-    printf("after a tick of manual and one back of width: %s, kept %s\n", corners().c_str(), kept_text[slot(OP1F_KEEP_SYNTH, PLACE, "flamingo_shift")].c_str());
-    assert(corners() == "41 50 60 29" && kept_text[slot(OP1F_KEEP_SYNTH, PLACE, "flamingo_shift")] == "[41,50,60,29]" && "one a detent");
+    printf("after a tick of manual and one back of width: %s, kept %s\n", corners().c_str(), more_text(PLACE).c_str());
+    assert(corners() == "41 50 60 29" && more_text(PLACE) == "[41,50,60,29]" && "one a detent");
     turn.key = 1;
     turn.turn = 3072;
     flamingo_input(&turn);
@@ -233,6 +257,21 @@ int main(int argc, char** argv) {
     play(1, 1 << 28);
     printf("a loaded sound in tune mode: %s\n", corners().c_str());
     assert(corners() == "A#2 100 20 0" && "in tune mode, manual is a note");
+    assert(more_text(PLACE) == "[30,100,20,0]" && !kept_text.count(slot(OP1F_KEEP_SYNTH, PLACE, "flamingo_shift")) &&
+           "an old sound's shift values move to more values once");
+
+    {
+        static FlState state;
+        int l[FL_FRAMES] = {}, r[FL_FRAMES] = {}, more[4] = {11, 12, 13, 14};
+        Op1fEffectBlockMore block = {{52, PLACE, FL_FRAMES, l, r, knobs, 1, 0, 1u << 20, 1, &state}, more, 4};
+        flamingo_process(&block.block);
+        assert(fl_extra_of(PLACE, 0) == 11 && fl_extra_of(PLACE, 3) == 14 && "process plays the more values it is handed");
+        block.block.place = OP1F_PLACE_HOSTED;
+        fl_extra[OP1F_PLACE_HOSTED][0] = 0;
+        flamingo_process(&block.block);
+        assert(fl_extra_of(OP1F_PLACE_HOSTED, 0) == FL_START[FL_MANUAL] && "a wagon keeps its own saved values");
+        for (int k = 0; k < KNOBS; ++k) op1f_more_get(nullptr, 0, PLACE, (unsigned)k, &more[k]), fl_extra[PLACE][k] = more[k] + 1;
+    }
 
     shift_held = 0;
     turn.shift = 0;

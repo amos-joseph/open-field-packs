@@ -63,8 +63,31 @@ extern "C" int op1f_value_get(const Op1fCard*, unsigned where, unsigned which, c
     return (int)it->second.size();
 }
 extern "C" int op1f_value_set(const Op1fCard*, unsigned where, unsigned which, const char* key, const char* text) {
-    kept_text[slot(where, which, key)] = text;
+    if (!text) kept_text.erase(slot(where, which, key));
+    else kept_text[slot(where, which, key)] = text;
     return 0;
+}
+static std::map<unsigned, std::array<int, 5>> more_vals;
+extern "C" int op1f_more_get(const Op1fCard*, unsigned, unsigned place, unsigned i, int* out) {
+    if (!more_vals.count(place))
+        for (int k = 0; k < LA_EXTRAS; ++k) more_vals[place][k] = LA_START[LA_TEMP + k];
+    *out = more_vals[place][i];
+    return 0;
+}
+extern "C" int op1f_more_set(const Op1fCard* c, unsigned a, unsigned place, unsigned i, int v) {
+    int was = 0;
+    op1f_more_get(c, a, place, i, &was);
+    more_vals[place][i] = v;
+    return 0;
+}
+static std::string more_text(unsigned place) {
+    std::string t = "[";
+    for (int k = 0; k < LA_EXTRAS; ++k) {
+        int v = 0;
+        op1f_more_get(nullptr, 0, place, (unsigned)k, &v);
+        t += std::to_string(v) + (k + 1 < LA_EXTRAS ? "," : "]");
+    }
+    return t;
 }
 
 // Where a part of the page lies: a washer's front, the clock, or the dials.
@@ -163,8 +186,8 @@ int main(int argc, char** argv) {
     Op1fInput turn = {40, OP1F_TURN, 3, 1024, 0, 0, 1, 1, nullptr, 0};
     assert(laundromat_input(&turn) == 1 && laundromat_input(&turn) == 1);
     frame(1, 0);
-    printf("two ticks of tumble: %s, kept %s\n", dials().c_str(), kept_text[slot(OP1F_KEEP_SYNTH, PLACE, KEY)].c_str());
-    assert(dials() == "^58 ^20 ^load0 ^2" && kept_text[slot(OP1F_KEEP_SYNTH, PLACE, KEY)] == "[55,20,0,2,0]" && "one a detent");
+    printf("two ticks of tumble: %s, kept %s\n", dials().c_str(), more_text(PLACE).c_str());
+    assert(dials() == "^58 ^20 ^load0 ^2" && more_text(PLACE) == "[55,20,0,2,0]" && "one a detent");
     turn.turn = 3072;
     laundromat_input(&turn);
     frame(1, 0);
@@ -180,8 +203,8 @@ int main(int argc, char** argv) {
     click.what = OP1F_UP;
     assert(laundromat_input(&click) == 1);
     frame(1, 0);
-    printf("a click of the orange knob: kept %s, eyes dizzy %d\n", kept_text[slot(OP1F_KEEP_SYNTH, PLACE, KEY)].c_str(), shown_now["eye_0_3"]);
-    assert(la_extra_of(PLACE, LA_SPIN - LA_TEMP) == 1 && kept_text[slot(OP1F_KEEP_SYNTH, PLACE, KEY)] == "[55,20,0,2,1]");
+    printf("a click of the orange knob: kept %s, eyes dizzy %d\n", more_text(PLACE).c_str(), shown_now["eye_0_3"]);
+    assert(la_extra_of(PLACE, LA_SPIN - LA_TEMP) == 1 && more_text(PLACE) == "[55,20,0,2,1]");
     for (int i = 0; i < 4; ++i) frame(1, 0);
     assert(shown_now["eye_0_3"] && shown_now["water_0_6_0"] && "spin: the washers get dizzy and drain");
     assert(shown_now["spin_on"] && !shown_now["name_3_0"] && "rinse's name reads spin while it's on");

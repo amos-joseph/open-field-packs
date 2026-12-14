@@ -1,6 +1,6 @@
 # smash
 
-A three-band upward and downward compressor for the OP-1 field (Open Field, level 10, OS 1.7.3). It rides `punch` in the effect lists of synths, drums and the master (shift + T3, or the mixer for the master), and on `fx train` wagons. Stereo, 72 bytes of working memory a place.
+A three-band upward and downward compressor for the OP-1 field (Open Field, level 10, OS 1.7.3, base 65 or newer). It rides `punch` in the effect lists of synths, drums and the master (shift + T3, or the mixer for the master), and on `fx train` wagons. Stereo, 72 bytes of working memory a place.
 
 The sound splits at 120 Hz and 2.5 kHz (second-order Linkwitz-Riley crossovers, which add back flat). Each band is pushed down when it is louder than -14 dB and lifted when it is quieter than -30 dB, by at most 18 dB and never below -60 dB, so hiss and silence stay put (the lift fades out over the 6 dB above it, so a fading tail never drops off a step). The bands are measured linked across left and right.
 
@@ -11,7 +11,7 @@ The sound splits at 120 Hz and 2.5 kHz (second-order Linkwitz-Riley crossovers, 
 | grey | attack | 1 to 100 ms: how fast a band is pushed down |
 | red | release | 10 to 500 ms: how fast it comes back |
 
-With shift held on its page (T3), the same knobs turn four more values, kept with the sound (synth and drum presets and slots, the master, and each wagon):
+With shift held on its page (T3), the same knobs turn four more values, kept with the sound (synth and drum presets and slots, the master, and each wagon). They are base 65 more values, so the LFO page (T4) and LFO layers can move them (not on a wagon):
 
 | Knob | Name | Range |
 | --- | --- | --- |

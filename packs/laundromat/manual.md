@@ -25,3 +25,5 @@ hold `shift`
 - `ochre` **wobble**: a slow tape drift on the echoes.
 - `grey` **load**: small, medium or large: one, two or three echoes per beat.
 - `orange` **tumble**: how far the echoes bounce between left and right.
+
+The LFO (T4) can move these too.

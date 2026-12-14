@@ -20,5 +20,5 @@
 		["load", "small, medium or large: one, two or three echoes per beat."],
 		["tumble", "how far the echoes bounce between left and right."]
 	],
-	"changelog": [["v3", ["Knobs step by one turned slowly and speed up when cranked."]], ["v2", ["Click the orange knob to spin.", "Tumble, under shift, bounces the echoes between left and right.", "Adds 1/8t and 1/4t.", "Every repeat lands on the beat, and long times at slow tempos are no longer cut short.", "Loud hits don't clip.", "The tail always rings out after you switch it off.", "Spin no longer crackles.", "UI/UX improvements."]], ["v1", ["First release."]]]
+	"changelog": [["v4", ["Shift values save with the sound and the LFO (T4) can move them. Needs base 65 or newer."]], ["v3", ["Knobs step by one turned slowly and speed up when cranked."]], ["v2", ["Click the orange knob to spin.", "Tumble, under shift, bounces the echoes between left and right.", "Adds 1/8t and 1/4t.", "Every repeat lands on the beat, and long times at slow tempos are no longer cut short.", "Loud hits don't clip.", "The tail always rings out after you switch it off.", "Spin no longer crackles.", "UI/UX improvements."]], ["v1", ["First release."]]]
 }

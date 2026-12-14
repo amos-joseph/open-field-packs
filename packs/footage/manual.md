@@ -25,3 +25,5 @@ hold `shift`
 - `ochre` **hiss**: tape noise, from none to plenty.
 - `grey` **track**: a slow, wandering drift, like bad tracking.
 - `orange` **width**: how wide it sits between left and right.
+
+The LFO (T4) can move these too.

@@ -1,7 +1,7 @@
 {
   "about": "flamingo: a flanger in the unit's lists of effects (a sound's shift and T3, the master's on the mixer). Three modes: strut, the classic swept flanger; dunk, through-zero flanging that nearly cancels at the bottom of each sweep; and sing, a comb set to a note from C2 to C5 that rings in key. Mode, rate (a free speed or locked to the tempo), depth and color (hollow to metallic) on the knobs; with shift on its page, manual (where the sweep sits, or the note), mix, tone and width, which the pack keeps with the sound. The low end stays dry and centred. T3 shows a flamingo in a pond whose neck waves with the sweep; rings spread on the water with the color.",
   "name": "flamingo",
-  "version": 3,
+  "version": 4,
   "interface": 1,
   "build": "flamingo",
   "sources": [
@@ -63,6 +63,32 @@
             "low": 0,
             "high": 100,
             "start": 75
+          }
+        ],
+        "more": [
+          {
+            "name": "manual",
+            "low": 0,
+            "high": 100,
+            "start": 40
+          },
+          {
+            "name": "mix",
+            "low": 0,
+            "high": 100,
+            "start": 50
+          },
+          {
+            "name": "tone",
+            "low": 0,
+            "high": 100,
+            "start": 60
+          },
+          {
+            "name": "width",
+            "low": 0,
+            "high": 100,
+            "start": 30
           }
         ]
       },

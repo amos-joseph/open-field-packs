@@ -76,8 +76,31 @@ extern "C" int op1f_value_get(const Op1fCard*, unsigned where, unsigned which, c
     return (int)it->second.size();
 }
 extern "C" int op1f_value_set(const Op1fCard*, unsigned where, unsigned which, const char* key, const char* text) {
-    kept_text[slot(where, which, key)] = text;
+    if (!text) kept_text.erase(slot(where, which, key));
+    else kept_text[slot(where, which, key)] = text;
     return 0;
+}
+static std::map<unsigned, std::array<int, 5>> more_vals;
+extern "C" int op1f_more_get(const Op1fCard*, unsigned, unsigned place, unsigned i, int* out) {
+    if (!more_vals.count(place))
+        for (int k = 0; k < KNOBS; ++k) more_vals[place][k] = SM_START[SM_LOW + k];
+    *out = more_vals[place][i];
+    return 0;
+}
+extern "C" int op1f_more_set(const Op1fCard* c, unsigned a, unsigned place, unsigned i, int v) {
+    int was = 0;
+    op1f_more_get(c, a, place, i, &was);
+    more_vals[place][i] = v;
+    return 0;
+}
+static std::string more_text(unsigned place) {
+    std::string t = "[";
+    for (int k = 0; k < KNOBS; ++k) {
+        int v = 0;
+        op1f_more_get(nullptr, 0, place, (unsigned)k, &v);
+        t += std::to_string(v) + (k + 1 < KNOBS ? "," : "]");
+    }
+    return t;
 }
 
 static const unsigned PLACE = 2;
@@ -240,12 +263,12 @@ int main(int argc, char** argv) {
     Op1fInput turn = {40, OP1F_TURN, 3, -1024, 0, 0, 1, 1, nullptr, 0};
     assert(smash_input(&turn) == 1);
     for (int i = 0; i < 30; ++i) play(1, -44);
-    printf("mix one tick down: %s, kept %s\n", drum(3).c_str(), kept_text[slot(OP1F_KEEP_SYNTH, PLACE, "smash_shift")].c_str());
-    assert(drum(3) == "79" && kept_text[slot(OP1F_KEEP_SYNTH, PLACE, "smash_shift")] == "[50,50,50,79]" && "one a detent");
+    printf("mix one tick down: %s, kept %s\n", drum(3).c_str(), more_text(PLACE).c_str());
+    assert(drum(3) == "79" && more_text(PLACE) == "[50,50,50,79]" && "one a detent");
     turn.turn = -3072;
     smash_input(&turn);
     play(1, -44);
-    assert(kept_text[slot(OP1F_KEEP_SYNTH, PLACE, "smash_shift")] == "[50,50,50,76]" && "a turn of three steps in one event moves three");
+    assert(more_text(PLACE) == "[50,50,50,76]" && "a turn of three steps in one event moves three");
     turn.shift = 0;
     int release = knobs[3], downward = knobs[0], upward = knobs[1];
     assert(smash_input(&turn) == 1 && "without shift the pack turns the knob too");

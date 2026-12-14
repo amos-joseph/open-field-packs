@@ -1,6 +1,6 @@
 # footage
 
-A chorus effect pack for the OP-1 field (Open Field, level 10, OS 1.7.3) that sounds like a worn VHS tape. It rides `cwo` in the effect lists of synths, drums and the master (shift + T3, or the mixer for the master), and on `fx train` wagons. Stereo, 2,104 bytes of working memory a place.
+A chorus effect pack for the OP-1 field (Open Field, level 10, OS 1.7.3, base 65 or newer) that sounds like a worn VHS tape. It rides `cwo` in the effect lists of synths, drums and the master (shift + T3, or the mixer for the master), and on `fx train` wagons. Stereo, 2,104 bytes of working memory a place.
 
 | Knob | Name | Range |
 | --- | --- | --- |
@@ -9,7 +9,7 @@ A chorus effect pack for the OP-1 field (Open Field, level 10, OS 1.7.3) that so
 | grey | depth | 0 to 100: how far the delays swing |
 | red | mix | 0 to 100: how much of the chorus comes through (in vhs and tape, 100 is all wet) |
 
-With shift held on its page (T3), the same knobs turn four more values, kept with the sound (synth and drum presets and slots, the master, and each wagon):
+With shift held on its page (T3), the same knobs turn four more values, kept with the sound (synth and drum presets and slots, the master, and each wagon). They are base 65 more values, so the LFO page (T4) and LFO layers can move them (not on a wagon):
 
 | Knob | Name | Range |
 | --- | --- | --- |
@@ -18,7 +18,7 @@ With shift held on its page (T3), the same knobs turn four more values, kept wit
 | grey | track | 0 to 100: a slow tracking wander, in any mode |
 | red | width | 0 to 100: how far apart the two copies sit |
 
-The low end under 160 Hz stays out of the chorus, so it stays dry, centred and at full level at any mix. Modes I and II never swing a delay under two samples, and a mode change glides the delays over a few blocks instead of jumping. Mix 0 leaves the sound untouched, bit for bit. A synced rate restarts its wobble when the tape starts. The shift values can only be turned on the page, and the unit's LFOs don't move them; the base gives an effect four values.
+The low end under 160 Hz stays out of the chorus, so it stays dry, centred and at full level at any mix. Modes I and II never swing a delay under two samples, and a mode change glides the delays over a few blocks instead of jumping. Mix 0 leaves the sound untouched, bit for bit. A synced rate restarts its wobble when the tape starts.
 
 T3 shows found footage: a camcorder tape of bigfoot walking along below snowy mountains and firs, with the four values in the camcorder's on-screen text (with shift, the other four). He walks across and the tape's clock runs all the time. Tone sets the moon, from new at 0 to full at 100; rate sets how quick his steps are and width how wide his arms swing; while sound plays, his pace wavers with the wobble, more with depth, hiss sprinkles snow and track flashes tracking glitches across the screen, from about one every 7 seconds at low track to one a second at 100. From mix 85 he turns to the camera with red eyes as he passes the middle, and at 100 he stares the whole way across; under 85 he never looks. The page redraws only the parts that changed each frame.
 

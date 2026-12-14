@@ -1,3 +1,4 @@
+#include <array>
 #include "../footage.cpp"
 #include <cassert>
 #include <cmath>
@@ -99,8 +100,31 @@ extern "C" int op1f_value_get(const Op1fCard*, unsigned where, unsigned which, c
     return (int)it->second.size();
 }
 extern "C" int op1f_value_set(const Op1fCard*, unsigned where, unsigned which, const char* key, const char* text) {
-    kept_text[slot(where, which, key)] = text;
+    if (!text) kept_text.erase(slot(where, which, key));
+    else kept_text[slot(where, which, key)] = text;
     return 0;
+}
+static std::map<unsigned, std::array<int, 5>> more_vals;
+extern "C" int op1f_more_get(const Op1fCard*, unsigned, unsigned place, unsigned i, int* out) {
+    if (!more_vals.count(place))
+        for (int k = 0; k < KNOBS; ++k) more_vals[place][k] = VH_START[VH_TONE + k];
+    *out = more_vals[place][i];
+    return 0;
+}
+extern "C" int op1f_more_set(const Op1fCard* c, unsigned a, unsigned place, unsigned i, int v) {
+    int was = 0;
+    op1f_more_get(c, a, place, i, &was);
+    more_vals[place][i] = v;
+    return 0;
+}
+static std::string more_text(unsigned place) {
+    std::string t = "[";
+    for (int k = 0; k < KNOBS; ++k) {
+        int v = 0;
+        op1f_more_get(nullptr, 0, place, (unsigned)k, &v);
+        t += std::to_string(v) + (k + 1 < KNOBS ? "," : "]");
+    }
+    return t;
 }
 
 static const unsigned PLACE = 2;
@@ -209,8 +233,8 @@ int main(int argc, char** argv) {
     turn.turn = -1024;
     assert(footage_input(&turn) == 1);
     play(1, 1 << 28);
-    printf("after two ticks of tone and one back of width: %s, kept %s\n", spine().c_str(), kept_text[slot(OP1F_KEEP_SYNTH, PLACE, "footage_shift")].c_str());
-    assert(spine() == "52 0 50 99" && kept_text[slot(OP1F_KEEP_SYNTH, PLACE, "footage_shift")] == "[52,0,50,99]" && "shift turns are kept with the sound");
+    printf("after two ticks of tone and one back of width: %s, kept %s\n", spine().c_str(), more_text(PLACE).c_str());
+    assert(spine() == "52 0 50 99" && more_text(PLACE) == "[52,0,50,99]" && "shift turns are kept with the sound");
     turn.key = 1;
     turn.turn = 3072;
     footage_input(&turn);

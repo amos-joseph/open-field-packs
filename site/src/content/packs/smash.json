@@ -20,5 +20,5 @@
 		["high", "the highs' level, the same way."],
 		["mix", "how much of the effect you hear."]
 	],
-	"changelog": [["v3", ["Knobs step by one turned slowly and speed up when cranked."]], ["v2", ["Fix parts of the T3 screen that could flicker after the page came up.", "Fix stuck pixels along the top of the T3 screen.", "Mix no longer thins out the mids below 100.", "Quiet tails fade out smoothly instead of dropping off.", "Highs stay at full level.", "Very loud parts are pushed down by the right amount.", "Silence after a sound is fully silent."]], ["v1", ["First release."]]]
+	"changelog": [["v4", ["Shift values save with the sound and the LFO (T4) can move them. Needs base 65 or newer."]], ["v3", ["Knobs step by one turned slowly and speed up when cranked."]], ["v2", ["Fix parts of the T3 screen that could flicker after the page came up.", "Fix stuck pixels along the top of the T3 screen.", "Mix no longer thins out the mids below 100.", "Quiet tails fade out smoothly instead of dropping off.", "Highs stay at full level.", "Very loud parts are pushed down by the right amount.", "Silence after a sound is fully silent."]], ["v1", ["First release."]]]
 }

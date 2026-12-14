@@ -26,5 +26,5 @@
 		["tone", "darker or brighter."],
 		["width", "how wide it sits between left and right."]
 	],
-	"changelog": [["v3", ["Knobs step by one turned slowly and speed up when cranked."]], ["v2", ["T3 screen UI improvements and performance fixes.", "Low end stays at full level at any mix.", "Mix 100 gives the deepest flanging.", "Synced sweeps stay locked to the bar.", "Fix a thump left behind in sing mode after loud notes.", "Fix a burst of old audio when switching to dunk."]], ["v1", ["First release."]]]
+	"changelog": [["v4", ["Shift values save with the sound and the LFO (T4) can move them. Needs base 65 or newer."]], ["v3", ["Knobs step by one turned slowly and speed up when cranked."]], ["v2", ["T3 screen UI improvements and performance fixes.", "Low end stays at full level at any mix.", "Mix 100 gives the deepest flanging.", "Synced sweeps stay locked to the bar.", "Fix a thump left behind in sing mode after loud notes.", "Fix a burst of old audio when switching to dunk."]], ["v1", ["First release."]]]
 }

@@ -25,3 +25,5 @@ hold `shift`
 - `ochre` **mix**: how much of the effect you hear.
 - `grey` **tone**: darker or brighter.
 - `orange` **width**: how wide it sits between left and right.
+
+The LFO (T4) can move these too.

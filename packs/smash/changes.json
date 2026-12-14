@@ -1,6 +1,13 @@
 {
   "changes": [
     {
+      "version": 4,
+      "date": "2026-12-14",
+      "items": [
+        "Shift values save with the sound and the LFO (T4) can move them. Needs base 65 or newer."
+      ]
+    },
+    {
       "version": 3,
       "date": "2026-12-07",
       "items": [
