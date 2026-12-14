@@ -63,6 +63,12 @@
 	],
 	"changelog": [
 		[
+			"v2",
+			[
+				"Each slot keeps its own disk when you switch between slots."
+			]
+		],
+		[
 			"v1",
 			[
 				"First release."

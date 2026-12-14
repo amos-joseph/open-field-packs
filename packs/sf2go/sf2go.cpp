@@ -595,11 +595,14 @@ extern "C" void sf2go_frame(const Op1fFrame* now) {
                 if (first) ask_load(first);
             }
         }
+        // One font fits in memory, so a slot brings its own back when its page comes up.
+        static u32 font_slot = 8u;
         u32 slots = kept_slots;
-        if (slots) {
+        if (slots || slot_now != font_slot) {
             kept_slots = kept_slots & ~slots;
             char kept[NAME];
-            if ((slots >> slot_now) & 1u && kept_name(slot_now, kept) && disk_index(kept) >= 0) ask_load(kept);
+            if (((slots >> slot_now) & 1u || slot_now != font_slot) && kept_name(slot_now, kept) && disk_index(kept) >= 0) ask_load(kept);
+            font_slot = slot_now;
         }
         step_load();
     }

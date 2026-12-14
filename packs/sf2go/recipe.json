@@ -1,7 +1,7 @@
 {
   "about": "sf2go: plays any SF2 file in its folder. PocketSongsGM (CC0, by Vini) comes with it. Blue picks the sound, ochre the bank, grey the tone and red the gain; with shift, the disk, release, bits and copy. T1 shows a little 90s desktop. Two sounds: default and kits, both with glide off.",
   "name": "sf2go",
-  "version": 1,
+  "version": 2,
   "interface": 1,
   "build": "sf2go",
   "sources": [

@@ -1,6 +1,13 @@
 {
   "changes": [
     {
+      "version": 2,
+      "date": "2026-12-14",
+      "items": [
+        "Each slot keeps its own disk when you switch between slots."
+      ]
+    },
+    {
       "version": 1,
       "date": "2026-12-08",
       "items": [
