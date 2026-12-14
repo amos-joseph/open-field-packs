@@ -22,6 +22,7 @@ extern "C" int op1f_page_hold(const Op1fCard* card, unsigned redraw);
 extern "C" const unsigned op1f_hold_1;
 struct Op1fInput { unsigned bytes, what, key; int turn; unsigned mode, screen, shift, mine; const unsigned* record; unsigned thread; };
 struct Op1fTick { unsigned bytes, host, pulse, count, tempo, us, clock, jumped; };
+struct Op1fTapeNow { unsigned bytes, place, fraction, loop_in, loop_out, flags, track, blocks; };
 struct Op1fBlock { unsigned bytes, point, host, frames; int* left; int* right; unsigned period, playing, block; };
 struct Op1fKey { unsigned bytes, what, host; int key; unsigned note, velocity, shift, from; };
 extern "C" void op1f_paint_box(void* canvas, int x, int y, int w, int h, unsigned colour);

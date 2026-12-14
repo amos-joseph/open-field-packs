@@ -146,7 +146,19 @@ static void rest(u32 h) {
     running[h] = 0;
 }
 
-static void one_pulse(Memory* m, u32 h, u32 clock, u32 jumped) {
+// Base 71 says where the tape stands; an older base leaves the names at 0, and the loop starts from its top.
+extern "C" const char op1f_tape_capture_1 OP1F_NAMED("op1f_tape_capture_1") __attribute__((weak));
+extern "C" int op1f_tape_now(Op1fTapeNow* now) OP1F_NAMED("op1f_tape_now") __attribute__((weak));
+
+// Where the tape leads, a pattern starts where the tape stands on its own grid: bar 1 at the tape's first frame.
+static int tape_pulse(u32 clock, u32 tempo) {
+    if (clock != (u32)OP1F_CLOCK_TAPE || &op1f_tape_capture_1 == 0 || &op1f_tape_now == 0 || !tempo) return -1;
+    Op1fTapeNow now = {sizeof now};
+    if (op1f_tape_now(&now) != 0) return -1;
+    return (int)(ro_tape_pulses(now.place, tempo) & 0x7fffffffu);
+}
+
+static void one_pulse(Memory* m, u32 h, u32 clock, u32 jumped, u32 tempo) {
     if (clock == (u32)OP1F_CLOCK_OWN) {                   // the tape stopped: the patterns rest, but for a recording of roll's own
         ticking = 0;
         if (!own[h]) { rest(h); return; }
@@ -166,14 +178,17 @@ static void one_pulse(Memory* m, u32 h, u32 clock, u32 jumped) {
     }
     own[0] = own[1] = OWN_OFF;                            // the tape leads
     int start = jumped || !ticking;
-    if (start) {                                          // the tape starts, or set its count back: both from the top
+    if (start) {                                          // the tape starts, or set its count back: from where it stands
         rest(h);
-        ro_seek(&player[0], (int)last_pulse);
-        ro_seek(&player[1], (int)last_pulse);
+        int at = tape_pulse(clock, tempo);
+        for (u32 i = 0; i < (u32)HOSTS; ++i) {
+            ro_seek(&player[i], at < 0 ? (int)last_pulse : at);
+            ro_wrap(&player[i], m->shelf[i].loop);
+        }
         ticking = 1;
         printing = print_arm ? 1u : 0u;                  // a print plays the loop once from here, then rests
         print_arm = 0;
-        print_left = m->shelf[h].loop - player[h].pos;
+        print_left = m->shelf[h].loop - (at < 0 ? player[h].pos : 0);
     }
     count_beat(h, start);
     if (!running[h]) { rest(h); running[h] = 1; }         // back on this instrument, in its place
@@ -203,7 +218,7 @@ extern "C" void roll_tick(const Op1fTick* now) {
     last_count = now->count;
     last_ms = ms;
     if (now->us) us_seen = now->us;
-    for (u32 i = 0; i < gone; ++i) one_pulse(m, h, now->clock, i == 0 && now->jumped);
+    for (u32 i = 0; i < gone; ++i) one_pulse(m, h, now->clock, i == 0 && now->jumped, now->tempo);
 }
 
 // The base ends what the pack left sounding once `run` is back, so a stop only says so: the tick forgets the notes.

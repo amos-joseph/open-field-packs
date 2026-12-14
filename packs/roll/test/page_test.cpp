@@ -60,6 +60,8 @@ extern "C" int op1f_note_on(const Op1fCard*, unsigned n, unsigned, unsigned) { o
 extern "C" void op1f_note_off(const Op1fCard*, unsigned n, unsigned) { offs.push_back((int)n); }
 static unsigned ms = 1000;
 extern "C" unsigned op1f_ms() { return ms; }
+extern "C" const char op1f_tape_capture_1 = 0;
+extern "C" int op1f_tape_now(Op1fTapeNow*) { return 1; }
 static std::map<std::string, std::string> disk;
 static int disk_open;
 extern "C" int op1f_list(const Op1fCard*, unsigned, char* names, unsigned room) {

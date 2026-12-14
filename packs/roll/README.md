@@ -76,7 +76,7 @@ A file is type 0 at 96 PPQ. Roll's extras ride in a sequencer-specific meta even
 
 ## Playing
 
-The tape plays roll along with it, as the unit's own sequencers do. The pattern starts from its top when the tape starts, wherever the tape is: the unit doesn't tell a sequencer the tape's place. The player walks a list of the notes in time order, which the page publishes after each edit, so a 1,000-note pattern costs the clock no more than a short one. When the unit is busy and skips clock pulses, roll plays them a little late (up to a quarter of a beat) and keeps its place; a gap of more than 100 ms and more than an eighth ends what sounds.
+The tape plays roll along with it, as the unit's own sequencers do. When the tape starts, the pattern starts where the tape is, counting bars from the tape's first frame (`op1f_tape_now`, base 71); on an older base it starts from its top. The player walks a list of the notes in time order, which the page publishes after each edit, so a 1,000-note pattern costs the clock no more than a short one. When the unit is busy and skips clock pulses, roll plays them a little late (up to a quarter of a beat) and keeps its place; a gap of more than 100 ms and more than an eighth ends what sounds.
 
 Both patterns, the play lists, the undo history and the file buffer live in about 800 KB of working memory, asked for in the recipe; the page says it's waiting until the base has cleared it.
 

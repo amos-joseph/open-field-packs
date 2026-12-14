@@ -27,7 +27,7 @@ My goal is to create stock-adjacent expansion packs that feel like they could ha
 
 | Pack | Version | Page | Description |
 | --- | --- | --- | --- |
-| [roll](packs/roll/README.md) | v5 | <img src="packs/roll/page.png" width="240" alt="The roll sequencer page: a piano roll grid of pastel notes with the cursor and the knobs' values"> | *Knead a melody? Roll one out.*<br>Piano roll sequencer.<br>[Download](https://github.com/shiibe/open-field-packs/raw/main/site/public/packs/roll.pack) |
+| [roll](packs/roll/README.md) | v6 | <img src="packs/roll/page.png" width="240" alt="The roll sequencer page: a piano roll grid of pastel notes with the cursor and the knobs' values"> | *Knead a melody? Roll one out.*<br>Piano roll sequencer.<br>[Download](https://github.com/shiibe/open-field-packs/raw/main/site/public/packs/roll.pack) |
 
 ## Install
 

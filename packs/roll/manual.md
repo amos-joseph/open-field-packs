@@ -215,7 +215,7 @@ Two lanes across the loop, gate and velocity, with a point every 1/16. They scal
 
 ## Good to know
 
-- The loop always starts from its first step when the tape starts, wherever the tape is.
+- When the tape starts, the loop starts where the tape is, counting bars from the tape's start.
 - A pattern holds up to 1,000 notes. A .mid file with more loads its first 1,000.
 - A tape remembers its files by name. If one is renamed or deleted on a computer, roll says it's missing and starts empty.
 - A file roll can't read is left alone: roll says so and starts empty.

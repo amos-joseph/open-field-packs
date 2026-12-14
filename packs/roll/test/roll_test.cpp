@@ -467,5 +467,17 @@ int main() {
         assert(!ro_slice(&g, &all, 4) && "a full pattern: the split stops and says so");
         puts("shapes split chosen notes onto the grid first");
     }
+    {
+        assert(ro_tape_pulses(22050, 12000) == 96 && "a beat at 120");
+        assert(ro_tape_pulses(15876000, 12000) == 69120 && "six minutes at 120");
+        assert(ro_tape_pulses(0, 30000) == 0);
+        unsigned long long x = 88172645463325252ull;
+        for (int i = 0; i < 200000; ++i) {
+            x ^= x << 13; x ^= x >> 7; x ^= x << 17;
+            ro_u32 frame = (ro_u32)x, tempo = (ro_u32)(x >> 32) & 65535u;
+            assert(ro_tape_pulses(frame, tempo) == (ro_u32)((unsigned long long)frame * tempo / 2756250u));
+        }
+        puts("the tape's place turns into pulses as 64-bit sums do");
+    }
     puts("roll: all checks passed");
 }

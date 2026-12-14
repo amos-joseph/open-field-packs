@@ -1,6 +1,13 @@
 {
   "changes": [
     {
+      "version": 6,
+      "date": "2026-12-14",
+      "items": [
+        "The loop starts where the tape is when the tape starts, in time with the tape's bars."
+      ]
+    },
+    {
       "version": 5,
       "date": "2026-12-07",
       "items": [

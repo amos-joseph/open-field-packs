@@ -222,6 +222,23 @@ static inline void ro_seek(RoPlayer* r, int pos) {
     r->next = -1;
 }
 
+// Pulses from the tape's first frame to `frame` at `tempo` (hundredths of a beat a minute): frame x tempo x 96 / (44,100 x
+// 6,000). The product passes 32 bits, so it is made in halves and divided a bit at a time (the audio thread may do neither).
+enum { RO_FRAMES_TEMPO = 2756250 };
+static inline ro_u32 ro_tape_pulses(ro_u32 frame, ro_u32 tempo) {
+    if (tempo > 65535u) tempo = 65535u;
+    ro_u32 lo = (frame & 65535u) * tempo, mid = (frame >> 16) * tempo;
+    ro_u32 hi = mid >> 16, low = lo + (mid << 16);
+    if (low < lo) hi = hi + 1u;
+    ro_u32 r = 0, q = 0;
+    for (int i = 63; i >= 0; --i) {
+        r = (r << 1) | ((i >= 32 ? hi >> (i - 32) : low >> i) & 1u);
+        q = q << 1;
+        if (r >= (ro_u32)RO_FRAMES_TEMPO) { r -= (ro_u32)RO_FRAMES_TEMPO; q = q | 1u; }
+    }
+    return q;
+}
+
 // Ends what sounds, keeping the place.
 static inline void ro_hush(RoPlayer* r, ro_note_fn emit, void* ctx) {
     for (int k = 0; k < RO_SOUNDING; ++k)
