@@ -82,12 +82,14 @@ def changes_path(name):
 
 
 def released(name):
-    """Each version's day: the date of the first commit whose recipe has it."""
-    days, recipe = {}, "packs/%s/recipe.json" % name
+    """Each version's day: the date of the commit that last moved the recipe to it (a draft's numbers can run ahead and reset)."""
+    days, recipe, was = {}, "packs/%s/recipe.json" % name, None
     for line in git("log", "--reverse", "--format=%h %ad", "--date=short", "--", recipe).decode().split("\n"):
         if line:
             commit, day = line.split()
-            days.setdefault(json.loads(git("show", "%s:%s" % (commit, recipe)))["version"], day)
+            version = json.loads(git("show", "%s:%s" % (commit, recipe)))["version"]
+            if version != was:
+                days[version], was = day, version
     return days
 
 
