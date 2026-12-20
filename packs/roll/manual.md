@@ -56,7 +56,7 @@ Two lanes across the loop, gate and velocity, with a point every 1/16. They scal
 
 ![The loop page: the notes where they sound, and the loop's bars, quantize and swing](shots/loop.png)
 
-- `blue` **bars**: how long the loop is. Click: doubles it, notes and all. With shift: scrolls.
+- `blue` **bars**: how long the loop is. Click: doubles it, notes and all. With shift: moves where the loop starts; the notes either side of it stay and don't play.
 - `ochre` **quantize**: how close notes sit to the grid. Click: snaps every note onto it for good.
 - `grey` **swing**: 50% to 75%.
 - `orange` **swing on**: 1/16 or 1/8. Click: prints one take.
@@ -80,7 +80,7 @@ Two lanes across the loop, gate and velocity, with a point every 1/16. They scal
 - `T3`: the page before.
 - `T4`: the page after.
 - `lift`: lifts the chosen notes out, or the bar. With shift, the whole pattern.
-- `drop`: drops them at the cursor. Lift and drop right back to copy.
+- `drop`: drops them at the cursor, as many times as you like. Lift and drop right back to copy.
 - `split`: splits the note at the cursor. With shift, joins it to the next one.
 - `shift` + `<`: moves the cursor a bar back.
 - `shift` + `>`: moves the cursor a bar on.

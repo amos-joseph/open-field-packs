@@ -1,7 +1,7 @@
 {
   "about": "roll: a piano roll sequencer in the unit's list of sequencers, for the synth and the drum. T3 and T4 step round its pages: loop, roll, shape, auto and files. On the roll, the blue knob moves the cursor in time and a click there adds or removes a note, the second knob moves it in pitch, the third sets the length and the red the velocity (shift: the gate) of the next note added. Shift + a key steps a note in at the cursor. T1 chooses one note, a box, the bar, the pitch's row or every note, as the red click sets (shift: lets them all go) and, held, the blue and second knobs move them and the others change them; T2 undoes (shift: redoes). REC records: while the tape runs it turns recording on or off, and with the tape stopped it counts in a bar and records round the loop on the unit's own clock, with a click that shift + REC turns on or off. Shape puts presets and gate and velocity ramps on the chosen notes. Auto draws gate and velocity lanes that scale what plays. Loop sets the bars, quantize, swing and its grid, and prints one take. Files opens, makes, copies and deletes patterns: each is a .mid file in roll's folder that saves itself as you edit, and the tape keeps its name. With shift, the roll's knobs scroll, zoom from 1 to 8 bars and set the grid from 1/64 to 1/4. Hold help for each page's controls. It plays while the tape (or MIDI clock) runs.",
   "name": "roll",
-  "version": 6,
+  "version": 7,
   "interface": 1,
   "build": "roll",
   "sources": [

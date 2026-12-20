@@ -112,7 +112,7 @@
 				"knobs": [
 					[
 						"bars",
-						"how long the loop is. With shift: scrolls.",
+						"how long the loop is. With shift: moves where the loop starts; the notes either side of it stay and don't play.",
 						"doubles it, notes and all."
 					],
 					[
@@ -193,7 +193,7 @@
 		],
 		[
 			"drop",
-			"drops them at the cursor. Lift and drop right back to copy."
+			"drops them at the cursor, as many times as you like. Lift and drop right back to copy."
 		],
 		[
 			"split",
@@ -372,6 +372,13 @@
 		"A tape made with roll 4 moves its patterns into new .mid files the first time it opens."
 	],
 	"changelog": [
+		[
+			"v7",
+			[
+				"Shift + blue on the loop page moves where the loop starts: it plays its bars from there, and the notes either side of it stay.",
+				"Lifted notes stay lifted, so you can drop them again and again."
+			]
+		],
 		[
 			"v6",
 			[
