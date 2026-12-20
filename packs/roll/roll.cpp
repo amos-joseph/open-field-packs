@@ -1064,7 +1064,6 @@ static void edit(u32 h, u32 ms) {
             if (m->clip.loose && ro_paste_at(p, st.step, &m->clip, &last) < m->clip.count) { if (ro_count(p) == RO_NOTES) full(); else say("past the last bar"); }
             if (!m->clip.loose && ro_paste_bar(p, st.step / RO_BAR, &m->clip) < m->clip.count) full();
             if (!m->clip.whole) ro_reach(p, m->clip.loose ? last : (st.step / RO_BAR + 1) * RO_BAR);
-            st.lifted = 0;
             did(h, DID_DROP, ms);
         }
     }
