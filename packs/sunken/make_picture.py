@@ -426,6 +426,7 @@ def main():
             % (head + added + tail, head, added, body, tail))
     with open("sunken.svg.make", "w", newline="\n") as f:
         f.write(text)
+    os.makedirs("prototype", exist_ok=True)
     with open(os.path.join("prototype", "sunken.view.svg"), "w") as f:
         f.write('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 224">\n%s</svg>\n' % body)
     names = [p[0] for p in ps]
