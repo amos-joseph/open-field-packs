@@ -14,10 +14,10 @@ enum { RO_LANES = 2, RO_LANE_GATE = 0, RO_LANE_VEL = 1, RO_POINT = 4, RO_POINTS 
 struct RoNote { int start, len; unsigned char pitch, vel, gate; signed char off; };
 // `off` is each note's played timing, pulses from its start. How the pattern plays it: `loose` 0 (on the grid) to 8
 // (as played), in eighths; `swing` 0 to 12, the pulses each second 1/16 waits (twice that for 1/8); `swing_grid` 0
-// 1/16, 1 1/8.
+// 1/16, 1 1/8. The loop plays `bars` bars from bar `first` (0 the first bar), the notes either side of it kept.
 struct RoPattern {
     RoNote note[RO_NOTES];
-    int bars, loose, swing, swing_grid;
+    int bars, loose, swing, swing_grid, first;
     unsigned char lane[RO_LANES][RO_POINTS / 2];
 };
 
@@ -132,7 +132,9 @@ static inline int ro_count(const RoPattern* p) {
     return n;
 }
 
-static inline int ro_loop(const RoPattern* p) { return ro_pick(p->bars, 1, RO_BARS_MOST) * RO_BAR * RO_UNIT; }
+static inline int ro_bars(const RoPattern* p) { return ro_pick(p->bars, 1, RO_BARS_MOST); }
+static inline int ro_first(const RoPattern* p) { return ro_pick(p->first, 0, RO_BARS_MOST - ro_bars(p)); }
+static inline int ro_loop(const RoPattern* p) { return ro_bars(p) * RO_BAR * RO_UNIT; }
 
 // The pulse a note plays at: its start, its played timing as loose as the pattern says, and the swing.
 static inline int ro_when(const RoPattern* p, const RoNote* n) {
@@ -180,11 +182,11 @@ struct RoShelf {
 };
 
 static inline void ro_publish(RoShelf* s, const RoPattern* p) {
-    int loop = ro_loop(p), steps = ro_pick(p->bars, 1, RO_BARS_MOST) * RO_BAR, n = 0;
+    int loop = ro_loop(p), from = ro_first(p) * RO_BAR, to = from + ro_bars(p) * RO_BAR, n = 0;
     for (int i = 0; i < RO_NOTES; ++i) {
         const RoNote* w = &p->note[i];
-        if (!w->len || w->start >= steps) continue;
-        int at = ro_when(p, w);
+        if (!w->len || w->start < from || w->start >= to) continue;
+        int at = ro_when(p, w) - from * RO_UNIT;
         while (at < 0) at += loop;
         while (at >= loop) at -= loop;
         s->key[0][n++] = (ro_u32)at << 10 | (ro_u32)i;
@@ -307,7 +309,7 @@ static inline void ro_pulse(RoPlayer* r, const RoShelf* s, ro_note_fn emit, void
 // lets the oldest go when full: twelve steps deep, fewer for the largest patterns. A change of the same kind made within
 // a second of the last (a knob turned on) joins it, so a turn undoes in one go; a change that changed nothing is not
 // kept.
-enum { RO_HISTORY = 12, RO_JOIN_MS = 1000, RO_JOINS = 16, RO_POOL_WORDS = 32768, RO_KEPT_HEAD = 6 };
+enum { RO_HISTORY = 12, RO_JOIN_MS = 1000, RO_JOINS = 16, RO_POOL_WORDS = 32768, RO_KEPT_HEAD = 7 };
 struct RoHistory {
     ro_u32 pool[RO_POOL_WORDS];
     int from[RO_HISTORY + 3], n, cur, kind;
@@ -342,6 +344,7 @@ static inline void ro_keep(RoHistory* h, const RoPattern* p) {
     w[3] = p->loose;
     w[4] = p->swing;
     w[5] = p->swing_grid;
+    w[6] = p->first;
     ro_copy(w + RO_KEPT_HEAD, p->note, nn * sizeof *p->note);
     for (int l = 0; l < RO_LANES; ++l) ro_copy(w + RO_KEPT_HEAD + 3 * nn + l * lw, p->lane[l], lw * 4);
     h->from[h->n + 1] = h->from[h->n] + words;
@@ -357,6 +360,7 @@ static inline void ro_load(const RoHistory* h, int i, RoPattern* p) {
     p->loose = w[3];
     p->swing = w[4];
     p->swing_grid = w[5];
+    p->first = w[6];
     for (int l = 0; l < RO_LANES; ++l) {
         ro_copy(p->lane[l], w + RO_KEPT_HEAD + 3 * nn + l * lw, lw * 4);
         ro_zero(p->lane[l] + lw * 4, RO_POINTS / 2 - lw * 4);
@@ -640,24 +644,24 @@ static inline int ro_settle(RoPattern* p, const RoGrab* g) {
     return last;
 }
 
-// A note or notes ending at `end` (in 64ths) past the loop stretch it, a bar at a time.
+// A note or notes ending at `end` (in 64ths) past the loop stretch it, a bar at a time; its first bar stays.
 static inline void ro_reach(RoPattern* p, int end) {
-    int bars = (end + RO_BAR - 1) / RO_BAR;
-    if (bars > p->bars) p->bars = ro_pick(bars, 1, RO_BARS_MOST);
+    int first = ro_first(p), bars = (end + RO_BAR - 1) / RO_BAR - first;
+    if (bars > p->bars) p->bars = ro_pick(bars, 1, RO_BARS_MOST - first);
 }
 
 // The loop played twice: its bars and lane points copied after it (as many as fit), over what lay there. Answers 0
 // when it can grow no more.
 static inline int ro_double(RoPattern* p) {
-    int bars = ro_pick(p->bars, 1, RO_BARS_MOST), to = bars * 2 > RO_BARS_MOST ? RO_BARS_MOST : bars * 2;
+    int first = ro_first(p), bars = ro_bars(p), most = RO_BARS_MOST - first, to = bars * 2 > most ? most : bars * 2;
     if (to == bars) return 0;
-    int from = bars * RO_BAR, span = (to - bars) * RO_BAR;
+    int base = first * RO_BAR, from = bars * RO_BAR, span = (to - bars) * RO_BAR;
     for (int i = 0; i < RO_NOTES; ++i)
-        if (p->note[i].len && p->note[i].start >= from && p->note[i].start < from + span) ro_drop(p, i);
+        if (p->note[i].len && p->note[i].start >= base + from && p->note[i].start < base + from + span) ro_drop(p, i);
     for (int i = 0; i < RO_NOTES; ++i)
-        if (p->note[i].len && p->note[i].start < span) ro_put_note(p, &p->note[i], p->note[i].start + from);
+        if (p->note[i].len && p->note[i].start >= base && p->note[i].start < base + span) ro_put_note(p, &p->note[i], p->note[i].start + from);
     for (int l = 0; l < RO_LANES; ++l)
-        for (int k = 0; k < span / RO_POINT; ++k) ro_set_point(p, l, from / RO_POINT + k, ro_point(p, l, k));
+        for (int k = 0; k < span / RO_POINT; ++k) ro_set_point(p, l, (base + from) / RO_POINT + k, ro_point(p, l, base / RO_POINT + k));
     p->bars = to;
     return 1;
 }
@@ -829,7 +833,8 @@ static inline int ro_read_old(RoPattern* p, const char* text, int len) {
 // .mid files: type 0, 96 pulses a beat, the notes where they were played (swing and quantize left out), at their
 // written length. Roll's own extras ride in a sequencer-specific event that other apps pass over: the loop's bars,
 // the feel, each note's gate, how its start sits on the 64ths and its played timing, in the order of the note-ons,
-// and the lanes. A file another app changed reads its notes onto the nearest 64th, at full gate.
+// the lanes and the loop's first bar (files without it start at the first bar). The file holds the notes up to the
+// loop's end. A file another app changed reads its notes onto the nearest 64th, at full gate.
 enum { RO_MID_ROOM = 65536, RO_MID_READ_MOST = 262144, RO_EXTRA_VERSION = 1 };
 
 static inline int ro_var(unsigned char* o, int at, ro_u32 v) {   // a MIDI variable-length number
@@ -857,7 +862,7 @@ static inline ro_u32 ro_hash(ro_u32 h, int at, int pitch) { return (h * 31u + (r
 // Writes the pattern into `out` (RO_MID_ROOM), with `us` the microseconds a beat; `room` is 2 x RO_NOTES words of
 // scratch beside `keys` (as many again). Answers the bytes.
 static inline int ro_mid_write(const RoPattern* p, unsigned char* out, ro_u32 us, ro_u32* keys, ro_u32* room) {
-    int loop = ro_loop(p), steps = ro_pick(p->bars, 1, RO_BARS_MOST) * RO_BAR, n = 0;
+    int first = ro_first(p), steps = (first + ro_bars(p)) * RO_BAR, loop = steps * RO_UNIT, n = 0;
     ro_u32* ends = keys + RO_NOTES;
     for (int i = 0; i < RO_NOTES; ++i) {
         const RoNote* w = &p->note[i];
@@ -873,7 +878,7 @@ static inline int ro_mid_write(const RoPattern* p, unsigned char* out, ro_u32 us
     for (unsigned i = 0; i < sizeof head; ++i) out[at++] = head[i];
     out[at++] = 0; out[at++] = 0xff; out[at++] = 0x51; out[at++] = 3;
     at = ro_word(out, at, us, 3);
-    int lanes[RO_LANES], extra = 17 + n * 3;
+    int lanes[RO_LANES], extra = 19 + n * 3;
     for (int l = 0; l < RO_LANES; ++l) {
         lanes[l] = ro_lane_last(p, l) + 1;
         extra += 2 + ((lanes[l] + 1) >> 1);
@@ -897,6 +902,7 @@ static inline int ro_mid_write(const RoPattern* p, unsigned char* out, ro_u32 us
         at = ro_word(out, at, (ro_u32)lanes[l], 2);
         for (int k = 0; k < (lanes[l] + 1) >> 1; ++k) out[at++] = p->lane[l][k];
     }
+    at = ro_word(out, at, (ro_u32)first, 2);
     ro_u32 last = 0;
     for (int a = 0, b = 0; a < n || b < n;) {
         int end = b < n && (a >= n || (off[b] >> 10) <= (on[a] >> 10));   // an end before a start at one time
@@ -978,7 +984,7 @@ static inline int ro_mid_read(RoPattern* p, const unsigned char* mid, int got, r
     }
     ro_u32 hash = 0;
     for (int k = 0; k < n; ++k) hash = ro_hash(hash, (int)at_of[k], (int)(what[k] & 127u));
-    int notes_ok = 0, lanes_at = -1, bars = 0;
+    int notes_ok = 0, lanes_at = -1, bars = 0, first = 0;
     if (extra >= 0 && extra_len >= 11) {
         bars = (int)ro_get(mid, extra, 2);
         p->loose = ro_pick(mid[extra + 2], 0, RO_LOOSE_MOST);
@@ -1011,13 +1017,16 @@ static inline int ro_mid_read(RoPattern* p, const unsigned char* mid, int got, r
         w->off = (signed char)ro_pick(off, RO_OFF_LOW, RO_OFF_HIGH);
         if (start / RO_BAR + 1 > last) last = start / RO_BAR + 1;
     }
-    p->bars = ro_pick(bars > 0 ? bars : last, 1, RO_BARS_MOST);
-    for (int l = 0, a = lanes_at; l < RO_LANES && a >= 0 && a + 2 <= extra + extra_len; ++l) {
+    int a = lanes_at, l = 0;
+    for (; l < RO_LANES && a >= 0 && a + 2 <= extra + extra_len; ++l) {
         int points = ro_pick((int)ro_get(mid, a, 2), 0, RO_POINTS), bytes = (points + 1) >> 1;
         a += 2;
         if (a + bytes > extra + extra_len) break;
         for (int k = 0; k < bytes; ++k) p->lane[l][k] = mid[a + k];
         a += bytes;
     }
+    if (bars > 0 && l == RO_LANES && a + 2 <= extra + extra_len) first = (int)ro_get(mid, a, 2);
+    p->bars = ro_pick(bars > 0 ? bars : last, 1, RO_BARS_MOST);
+    p->first = ro_pick(first, 0, RO_BARS_MOST - p->bars);
     return ro_count(p);
 }

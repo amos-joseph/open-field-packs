@@ -19,7 +19,7 @@ enum { MAP_X = 18, MAP_Y = 170, MAP_H = 6, MAP_BARS = 16, KNOB_Y = 179, SAY_MS =
 enum { PITCH_LOW = 0, PITCH_HIGH = 127, NAME_ROOM = 48, FILES_MOST = 64, LIST_ROOM = 2048, VALUE_ROOM = 160 };
 // What changes a pattern, for the history: kinds from RO_JOINS up join a run of the same kind.
 enum { DID_CLICK = 1, DID_GRAB, DID_KEY, DID_DROP, DID_LIFT, DID_SPLIT, DID_DOUBLE, DID_RECORD, DID_EVEN, DID_VARY, DID_SNAP, DID_SHAPE, DID_FULL, DID_POINT };
-enum { DID_BARS = RO_JOINS, DID_FEEL, DID_GATES, DID_GATE_RAMP, DID_VEL_RAMP, DID_LANE };
+enum { DID_BARS = RO_JOINS, DID_FIRST, DID_FEEL, DID_GATES, DID_GATE_RAMP, DID_VEL_RAMP, DID_LANE };
 // A key on the page: one to step in at the cursor, or the down and up of one recorded at the playhead.
 enum { KEY_STEP, KEY_REC_DOWN, KEY_REC_UP };
 // Roll's own clock, with the tape stopped: a bar counted in (REC), or straight from the top (PLAY), then the loop.
@@ -426,8 +426,11 @@ static void follow() {
     if (st.map_at < 0) st.map_at = 0;
 }
 
+// The loop's first 64th; the player counts from it.
+static int loop_from(u32 h) { return ro_first(&mem->pat[h]) * RO_BAR; }
+
 // The 64th the playhead is in (pos / 6, without a division).
-static int play_unit(u32 h) { return (int)(((u32)player[h].pos * 10923u) >> 16); }
+static int play_unit(u32 h) { return (int)(((u32)player[h].pos * 10923u) >> 16) + loop_from(h); }
 
 // Pulses to the nearest step of the grid `g`.
 static int on_grid(int pulses, int g) { return ((int)ro_udiv((u32)pulses + 3u, RO_UNIT) + (g >> 1)) & ~(g - 1); }
@@ -636,7 +639,7 @@ static void record(u32 h, int k, int up, u32 ms) {
     RoPattern* p = &mem->pat[h];
     int g = GRIDS[st.grid], lp = ro_loop(p), held = up - st.rec_at[k];
     if (held < 0) held += lp;
-    int s = on_grid(st.rec_at[k], g), len = on_grid(held, g), steps = ro_pick(p->bars, 1, RO_BARS_MOST) * RO_BAR;
+    int s = on_grid(st.rec_at[k], g), len = on_grid(held, g), steps = ro_bars(p) * RO_BAR, from = ro_first(p) * RO_BAR;
     if (s >= steps) s -= steps;
     if (len < g) len = g;
     put_down(ms);
@@ -645,9 +648,9 @@ static void record(u32 h, int k, int up, u32 ms) {
     int off = st.rec_at[k] - s * RO_UNIT;                 // how far from its step it was played
     if (off > lp >> 1) off -= lp;
     if (off < -(lp >> 1)) off += lp;
-    int i = ro_put(p, s, len, st.rec_note[k] - 1, st.rec_vel[k] ? st.rec_vel[k] : st.vel, off, st.gate);
+    int i = ro_put(p, from + s, len, st.rec_note[k] - 1, st.rec_vel[k] ? st.rec_vel[k] : st.vel, off, st.gate);
     if (i >= 0) {
-        int ahead = ro_when(p, &p->note[i]) - st.rec_at[k], passed = player[h].pos - st.rec_at[k];   // plays after the key's down, and not reached yet
+        int ahead = ro_when(p, &p->note[i]) - from * RO_UNIT - st.rec_at[k], passed = player[h].pos - st.rec_at[k];   // plays after the key's down, and not reached yet
         while (ahead < 0) ahead += lp;
         while (ahead >= lp) ahead -= lp;
         if (passed < 0) passed += lp;
@@ -752,8 +755,8 @@ static void page_shape(u32 h, u32 ms, int d[2][KNOBS], int c[2][KNOBS]) {
 }
 
 static void lane_follow(u32 h) {
-    int steps = ro_pick(mem->pat[h].bars, 1, RO_BARS_MOST) * RO_BAR;
-    st.lcur = ro_pick(st.lcur, 0, steps - RO_POINT) & ~(RO_POINT - 1);
+    int from = loop_from(h), steps = ro_bars(&mem->pat[h]) * RO_BAR;
+    st.lcur = ro_pick(st.lcur, from, from + steps - RO_POINT) & ~(RO_POINT - 1);
     int span = shown();
     if (st.lcur < st.view || st.lcur >= st.view + span) st.view = ro_pick(st.lcur & ~(span - 1), 0, RO_STEPS - span);
     int w = MAP_BARS * RO_BAR;
@@ -796,12 +799,15 @@ static void page_auto(u32 h, u32 ms, int d[2][KNOBS], int c[2][KNOBS]) {
 
 static void page_loop(u32 h, u32 ms, int d[2][KNOBS], int c[2][KNOBS]) {
     RoPattern* p = &mem->pat[h];
-    if (d[1][0]) {                                        // shift blue: scroll the view a bar at a time
-        st.view = ro_pick(st.view + d[1][0] * RO_BAR, 0, RO_STEPS - RO_BAR);
+    if (d[1][0]) {                                        // shift blue: the loop's first bar, the view along with it
+        before(h);
+        p->first = ro_pick(ro_first(p) + d[1][0], 0, RO_BARS_MOST - ro_bars(p));
+        st.view = p->first * RO_BAR;
         st.step = ro_pick(st.step, st.view, RO_STEPS - 1) & ~(GRIDS[st.grid] - 1);
         follow();
+        did(h, DID_FIRST, ms);
     }
-    if (d[0][0]) { before(h); p->bars = ro_pick(p->bars + d[0][0], 1, RO_BARS_MOST); did(h, DID_BARS, ms); }
+    if (d[0][0]) { before(h); p->bars = ro_pick(p->bars + d[0][0], 1, RO_BARS_MOST - ro_first(p)); did(h, DID_BARS, ms); }
     int feel = d[0][1] + d[1][1], swing = d[0][2] + d[1][2], grid = d[0][3] + d[1][3];
     if (feel || swing || grid) {                          // ochre quantize, grey swing, orange the swing's grid
         before(h);
@@ -1237,7 +1243,7 @@ static void paint_key(void* c, u32 h, int pitch, int y, int rh, int on) {
 
 // A note in the grid. With `was` 0 or more (the playhead painted into this picture before), only a note that started or
 // ended sounding since is painted.
-static void paint_note(void* c, u32 h, int i, int view, int z, int rh, int played, int pos, int loop, int was) {
+static void paint_note(void* c, u32 h, int i, int view, int z, int rh, int played, int pos, int from, int loop, int was) {
     const RoPattern* p = &mem->pat[h];
     const RoNote* w = &p->note[i];
     if (!w->len) return;
@@ -1250,7 +1256,7 @@ static void paint_note(void* c, u32 h, int i, int view, int z, int rh, int playe
     }
     if (x0 + full <= KEYS_W || x0 >= PAGE_W) return;
     ro_sound(p, w, &dur, &vel);
-    int past = w->start >= loop, end = w->start + ro_pick((int)ro_udiv((u32)dur, RO_UNIT), 1, w->len);
+    int past = w->start < from || w->start >= loop, end = w->start + ro_pick((int)ro_udiv((u32)dur, RO_UNIT), 1, w->len);
     int now = running[h] && !past && pos >= w->start && pos < end;
     if (was >= 0 && now == (!past && was >= w->start && was < end)) return;
     int gated = ro_pick((int)ro_udiv((u32)(full * w->gate), RO_GATE), 1, full);
@@ -1268,8 +1274,15 @@ static void paint_note(void* c, u32 h, int i, int view, int z, int rh, int playe
 
 // The playhead's x to the pixel, from the pulses (7 px a 64th at zoom 0); -1 left of the view.
 static int play_x(u32 h, int view, int z) {
-    int d = player[h].pos - view * RO_UNIT;
+    int d = player[h].pos + (loop_from(h) - view) * RO_UNIT;
     return d < 0 ? -1 : KEYS_W + ((int)ro_udiv((u32)d * UNIT_PX, RO_UNIT) >> z);
+}
+
+// The loop's ends as lines across the grid, where they are in view.
+static void paint_ends(void* c, int view, int z, int from, int loop, int rh) {
+    int span = RO_BAR << z;
+    if (from > view && from < view + span) op1f_paint_box(c, KEYS_W + (((from - view) * UNIT_PX) >> z), TOP, 1, ROWS * rh, KNOB[3]);
+    if (loop > view && loop < view + span) op1f_paint_box(c, KEYS_W + (((loop - view) * UNIT_PX) >> z), TOP, 1, ROWS * rh, KNOB[3]);
 }
 
 // The playhead, keeping what lies under it, so that while playing a frame moves only it.
@@ -1290,7 +1303,7 @@ static void paint_playhead(void* c, u32 h, int view, int z, int y, int hh) {
 // playhead and the loop's end. `cursor` draws the pitch row ochre and the cursor's column blue.
 static void paint_grid(void* c, u32 h, int view, int z, int rh, int played, int cursor) {
     RoPattern* p = &mem->pat[h];
-    int span = RO_BAR << z, bars = ro_pick(p->bars, 1, RO_BARS_MOST), loop = bars * RO_BAR, bottom = TOP + ROWS * rh, pos = play_unit(h);
+    int span = RO_BAR << z, from = loop_from(h), loop = from + ro_bars(p) * RO_BAR, bottom = TOP + ROWS * rh, pos = play_unit(h);
     char t[8];
     op1f_paint_box(c, 0, RULER, PAGE_W, TOP - RULER, BLACK);
     for (int r = 0; r < ROWS; ++r) {
@@ -1302,6 +1315,10 @@ static void paint_grid(void* c, u32 h, int view, int z, int rh, int played, int 
         if (loop < view + span) {
             int lx = KEYS_W + (((loop > view ? loop - view : 0) * UNIT_PX) >> z);
             op1f_paint_box(c, lx, y, PAGE_W - lx, rh, on ? LANE_DARK : BLACK);
+        }
+        if (from > view) {
+            int lx = KEYS_W + (((from < view + span ? from - view : span) * UNIT_PX) >> z);
+            op1f_paint_box(c, KEYS_W, y, lx - KEYS_W, rh, on ? LANE_DARK : BLACK);
         }
         paint_key(c, h, pitch, y, rh, on);
     }
@@ -1329,9 +1346,9 @@ static void paint_grid(void* c, u32 h, int view, int z, int rh, int played, int 
                 if (v < 0) continue;
                 op1f_paint_box(c, KEYS_W + ((u * UNIT_PX) >> z), bottom - 1 - ((v * 16) >> 2), ro_pick(((RO_POINT * UNIT_PX) >> z) - 1, 1, 64), 1, l ? VEL_SHADE : GATE_SHADE);
             }
-    for (int i = 0; i < RO_NOTES; ++i) paint_note(c, h, i, view, z, rh, played, pos, loop, -1);
+    for (int i = 0; i < RO_NOTES; ++i) paint_note(c, h, i, view, z, rh, played, pos, from, loop, -1);
     if (rh == ROW_H) paint_playhead(c, h, view, z, TOP, ROWS * ROW_H);
-    if (loop > view && loop < view + span) op1f_paint_box(c, KEYS_W + (((loop - view) * UNIT_PX) >> z), TOP, 1, ROWS * rh, KNOB[3]);
+    paint_ends(c, view, z, from, loop, rh);
 }
 
 // The strip of 16 bars along the bottom, moving with the view; arrows say there's more either side.
@@ -1348,11 +1365,11 @@ static void paint_strip_head(void* c, u32 h) {
 
 static void paint_strip(void* c, u32 h, int view, int span) {
     RoPattern* p = &mem->pat[h];
-    int bars = ro_pick(p->bars, 1, RO_BARS_MOST), w = MAP_BARS * RO_BAR, end = bars * RO_BAR, at = st.map_at;
+    int from = loop_from(h), loop = from + ro_bars(p) * RO_BAR, w = MAP_BARS * RO_BAR, end = loop, at = st.map_at;
     op1f_paint_box(c, 0, MAP_Y - 3, PAGE_W, MAP_H + 6, BLACK);
     for (int b = 0; b < MAP_BARS; ++b) {
         int x = MAP_X + (((b * RO_BAR) * 111) >> 8);
-        op1f_paint_box(c, x + 1, MAP_Y, ((RO_BAR * 111) >> 8) - 2, MAP_H, at + b * RO_BAR < end ? FAINT : FAINTER);
+        op1f_paint_box(c, x + 1, MAP_Y, ((RO_BAR * 111) >> 8) - 2, MAP_H, at + b * RO_BAR >= from && at + b * RO_BAR < loop ? FAINT : FAINTER);
     }
     for (int i = 0; i < RO_NOTES; ++i) {
         const RoNote* n = &p->note[i];
@@ -1371,7 +1388,7 @@ static void paint_strip(void* c, u32 h, int view, int span) {
 // Help held: a column a knob over the knob strip (turn, click, shift, shift click), the keys along the top.
 struct Help { const char* knob[KNOBS][4]; const char* keys[8][2]; const char* note; };
 static const Help HELP[PAGES] = {
-    {{{"bars", "double", "scroll", 0}, {"quantize", "snap all", 0, 0}, {"swing", 0, 0, 0}, {"swing grid", "print once", 0, 0}}, {{"T2", "undo"}, {"REC", "record"}}, "the notes where they sound"},
+    {{{"bars", "double", "start", 0}, {"quantize", "snap all", 0, 0}, {"swing", 0, 0, 0}, {"swing grid", "print once", 0, 0}}, {{"T2", "undo"}, {"REC", "record"}}, "the notes where they sound"},
     {{{"time", "add / remove", "scroll", "to playhead"}, {"pitch", "next note", "zoom", "note before"}, {"length", "follow", "grid", 0}, {"velocity", "what T1 picks", "gate", 0}},
      {{"T1", "choose"}, {"hold T1", "knobs move them"}, {"shift T1", "let all go"}, {"T2", "undo"}, {"lift drop cut", "bar or chosen"}, {"shift key", "step a note in"}, {"REC", "record"}},
      "hold T1 + a knob: move or change the chosen notes"},
@@ -1441,10 +1458,10 @@ static void paint_marks(void* c, u32 h) {
 // sounding and the keys are painted again, and the rest of the picture stays.
 // The loop page's view: up to 8 bars across, from the view's bar past that.
 static void loop_view(u32 h, int* view, int* z) {
-    int bars = ro_pick(mem->pat[h].bars, 1, RO_BARS_MOST);
+    int bars = ro_bars(&mem->pat[h]), from = loop_from(h);
     *z = 0;
     while (*z < 3 && (1 << *z) < bars) ++*z;
-    *view = bars <= 8 ? 0 : ro_pick(st.view & ~(RO_BAR - 1), 0, bars * RO_BAR - (RO_BAR << *z));
+    *view = bars <= 8 ? from : ro_pick(st.view & ~(RO_BAR - 1), from, from + bars * RO_BAR - (RO_BAR << *z));
 }
 
 // How the page shown draws its grid, and where its playhead runs (on auto, down through the lanes too).
@@ -1458,15 +1475,15 @@ static void paint_moved(void* c, u32 h, int was) {
     RoPattern* p = &mem->pat[h];
     int view, z, rh, played, y, hh;
     grid_of(h, &view, &z, &rh, &played, &y, &hh);
-    int loop = ro_pick(p->bars, 1, RO_BARS_MOST) * RO_BAR, pos = play_unit(h), span = RO_BAR << z, roll = st.page == PAGE_ROLL;
+    int from = loop_from(h), loop = from + ro_bars(p) * RO_BAR, pos = play_unit(h), span = RO_BAR << z, roll = st.page == PAGE_ROLL;
     if (kept[pic_now]) op1f_paint_block(c, under_x[pic_now], under_y[pic_now], 1, under_h[pic_now], under[pic_now], 1, -1);
-    for (int i = 0; i < RO_NOTES; ++i) paint_note(c, h, i, view, z, rh, played, pos, loop, was);
+    for (int i = 0; i < RO_NOTES; ++i) paint_note(c, h, i, view, z, rh, played, pos, from, loop, was);
     for (int r = 0; r < ROWS; ++r) {
         int pitch = st.low + ROWS - 1 - r;
         if (pitch <= PITCH_HIGH) paint_key(c, h, pitch, TOP + r * rh, rh, roll && pitch == st.pitch);
     }
     if (roll) paint_marks(c, h);
-    if (loop > view && loop < view + span) op1f_paint_box(c, KEYS_W + (((loop - view) * UNIT_PX) >> z), TOP, 1, ROWS * rh, KNOB[3]);
+    paint_ends(c, view, z, from, loop, rh);
     if (st.page != PAGE_AUTO) {
         if (strip_kept[pic_now]) op1f_paint_block(c, strip_x[pic_now], MAP_Y - 2, 1, MAP_H + 4, strip_under[pic_now], 1, -1);
         paint_strip_head(c, h);
@@ -1628,7 +1645,7 @@ static void paint_auto(void* c, u32 h) {
 // Loop: the notes where they sound, up to 8 bars, so they move as quantize and swing change.
 static void paint_loop(void* c, u32 h) {
     RoPattern* p = &mem->pat[h];
-    int bars = ro_pick(p->bars, 1, RO_BARS_MOST), z, view;
+    int bars = ro_bars(p), first = ro_first(p), z, view;
     loop_view(h, &view, &z);
     int span = RO_BAR << z;
     paint_grid(c, h, view, z, ROW_H, 1, 0);
@@ -1637,7 +1654,8 @@ static void paint_loop(void* c, u32 h) {
     static const char* const QUANTIZE[RO_LOOSE_MOST + 1] = {"100%", "88%", "75%", "63%", "50%", "38%", "25%", "13%", "0%"};
     static const char* const SWING[RO_SWING_MOST + 1] = {"50%", "52%", "54%", "56%", "58%", "60%", "63%", "65%", "67%", "69%", "71%", "73%", "75%"};
     char v[KNOBS][24];
-    put_num(v[0], 0, bars);
+    int at = put_num(v[0], 0, bars);
+    if (first) put_num(v[0], put(v[0], at, " from "), first + 1);
     put(v[1], 0, QUANTIZE[ro_pick(p->loose, 0, RO_LOOSE_MOST)]);
     put(v[2], 0, SWING[ro_pick(p->swing, 0, RO_SWING_MOST)]);
     put(v[3], 0, p->swing_grid ? "1/8" : "1/16");
@@ -1648,7 +1666,7 @@ static void paint_loop(void* c, u32 h) {
 // A pattern drawn small: its bars across the box, its notes between the lowest and highest pitch, at their gates.
 static void paint_look(void* c, const RoPattern* p, int x, int y, int w, int hi) {
     op1f_paint_box(c, x, y, w, hi, FAINTER);
-    int bars = ro_pick(p->bars, 1, RO_BARS_MOST), span = bars * RO_BAR, low = 127, high = 0;
+    int span = (ro_first(p) + ro_bars(p)) * RO_BAR, low = 127, high = 0;
     for (int i = 0; i < RO_NOTES; ++i) {
         const RoNote* n = &p->note[i];
         if (!n->len || n->start >= span) continue;

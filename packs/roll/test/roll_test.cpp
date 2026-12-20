@@ -282,6 +282,35 @@ int main() {
     puts("the loop doubles, lanes and all");
 
     {
+        fresh(&q, 1);
+        q.first = 1;
+        ro_put(&q, 0, 4, 50, 90); ro_put(&q, 64, 4, 60, 90); ro_put(&q, 80, 4, 62, 90); ro_put(&q, 128, 4, 70, 90);
+        events.clear();
+        RoPlayer r = {};
+        play(&r, &q, 0, 2 * 384);
+        auto on = starts();
+        assert(on.size() == 4 && on[0].pitch == 60 && on[0].pulse == 0 && on[1].pitch == 62 && on[1].pulse == 96 && on[2].pulse == 384);
+        q.first = RO_BARS_MOST;
+        assert(ro_first(&q) == RO_BARS_MOST - 1 && "the loop's first bar keeps the loop inside the pattern");
+        q.first = 1;
+        ro_set_point(&q, RO_LANE_GATE, 16, 4);
+        assert(ro_double(&q) && q.bars == 2 && q.first == 1 && ro_at(&q, 128, 60) >= 0 && ro_at(&q, 144, 62) >= 0 && ro_point(&q, RO_LANE_GATE, 32) == 4);
+        assert(ro_at(&q, 0, 50) >= 0 && ro_at(&q, 64, 60) >= 0 && ro_at(&q, 128, 70) < 0 && "the bars before the loop stay, the one after it is copied over");
+        ro_reach(&q, 5 * 64 - 1);
+        assert(q.bars == 4 && q.first == 1 && "a note past the loop stretches its end, not its first bar");
+        q.first = RO_BARS_MOST - 3;
+        q.bars = 3;
+        assert(!ro_double(&q) && "a loop at the pattern's end grows no more");
+        fresh(&f, 2);
+        f.first = 3;
+        ro_keep(&hist, &f);
+        ro_load(&hist, hist.n - 1, &g);
+        assert(g.first == 3 && "the history keeps the loop's first bar");
+        ro_forget(&hist);
+    }
+    puts("the loop starts at any bar; notes either side of it stay and are not played");
+
+    {
         fresh(&f, 1);
         int x = ro_put(&f, 8, 4, 60, 100, -5), y = ro_put(&f, 4, 4, 62, 100, 7);
         assert(ro_when(&f, &f.note[x]) == 48 && "loose 0: on the grid");
@@ -407,6 +436,24 @@ int main() {
         }
         assert(ro_point(&g, RO_LANE_GATE, 5) == 0 && ro_point(&g, RO_LANE_VEL, 40) == 9 && ro_point(&g, RO_LANE_VEL, 39) < 0);
         puts("a pattern writes to a .mid file and reads back the same");
+
+        {
+            fresh(&q, 2);
+            static unsigned char qm[RO_MID_ROOM];
+            q.first = 4;
+            ro_put(&q, 10, 4, 55, 90);
+            ro_put(&q, 4 * 64, 4, 60, 90);
+            ro_set_point(&q, RO_LANE_VEL, 70, 6);
+            int qb = ro_mid_write(&q, qm, 500000, keys, room);
+            assert(ro_mid_read(&g, qm, qb, room, &cut) == 2 && g.bars == 2 && g.first == 4 && ro_at(&g, 10, 55) >= 0 && ro_point(&g, RO_LANE_VEL, 70) == 6);
+            int x = 0;
+            while (!(qm[x] == 0xff && qm[x + 1] == 0x7f)) ++x;
+            assert(qm[x + 2] == 19 + 3 * 2 + 2 + 2 + 36 && "the extras end with the lanes, then the first bar");
+            qm[x + 2] -= 2;
+            for (int k = x + 3 + qm[x + 2]; k + 2 < qb; ++k) qm[k] = qm[k + 2];
+            assert(ro_mid_read(&g, qm, qb - 2, room, &cut) == 2 && g.first == 0 && g.bars == 2 && ro_point(&g, RO_LANE_VEL, 70) == 6);
+        }
+        puts("the loop's first bar rides at the end of roll's extras; a file without it starts at the first bar");
 
         int e = 0;
         while (!(mid[e] == 0xff && mid[e + 1] == 0x7f)) ++e;

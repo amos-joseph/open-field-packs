@@ -57,11 +57,11 @@ Two lanes, gate and velocity, one point every 1/16 across the loop, each from 0 
 
 ## Loop
 
-The notes where they sound, up to 8 bars across, so they move as quantize and swing change.
+The notes where they sound, up to 8 bars across, so they move as quantize and swing change. The loop plays its bars from its first bar (bar 1 unless moved); the notes either side of it stay where they are and don't play, and REC, double, print and the lanes work on the loop. The view starts at the loop's first bar.
 
 | Knob | Turn | Click |
 | --- | --- | --- |
-| blue | bars, 1 to 999 (shift: scrolls) | doubles the loop, notes and lanes |
+| blue | bars, 1 to 999 (shift: the loop's first bar; the knob reads `8 from 3`) | doubles the loop, notes and lanes |
 | ochre | quantize, from 100% (on the grid) to 0% (as played) | snaps every note onto the grid |
 | grey | swing, 50% to 75% | |
 | orange | swing on 1/16 or 1/8 | prints one take: the next tape start plays the loop once, then rests |

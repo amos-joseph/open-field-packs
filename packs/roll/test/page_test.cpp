@@ -415,6 +415,32 @@ int main(int argc, char** argv) {
     forget();
     puts("loop: bars, double, quantize, swing, its grid, snap");
 
+    ro_put(&pat(), 64, 4, 72, 90);
+    turn(0, 1, 1);
+    assert(pat().first == 1 && pat().bars == 1 && st.view == RO_BAR && shows("1 from 2") && "shift blue: the loop's first bar");
+    ons.clear();
+    tick(OP1F_CLOCK_TAPE, 1);
+    for (int i = 1; i < 384 * 2; ++i) tick(OP1F_CLOCK_TAPE);
+    {
+        int first = 0, before = 0;
+        for (int n : ons) { first += n == 72; before += n == 60; }
+        assert(first == 2 && before == 0 && "the loop plays from its first bar, and not the bar before");
+    }
+    stop_all();
+    turn(0, 2);
+    assert(pat().bars == 3 && shows("3 from 2"));
+    turn(0, 2000, 1);
+    assert(pat().first == RO_BARS_MOST - 3 && "the first bar keeps the loop inside the pattern");
+    turn(0, 5);
+    assert(pat().bars == 3 && "bars keep the loop inside the pattern");
+    press(KEY_UNDO);
+    assert(pat().first == 1 && pat().bars == 3);
+    press(KEY_UNDO); press(KEY_UNDO);
+    assert(pat().first == 0 && pat().bars == 1 && shows("1") && "a run of first-bar turns undoes in one go");
+    ro_drop(&pat(), ro_at(&pat(), 64, 72));
+    forget();
+    puts("loop: shift blue moves the loop's first bar, the view along; it plays from there and undoes");
+
     click(3);
     assert(print_arm && shows("print: once from the next start"));
     ons.clear();
@@ -572,6 +598,20 @@ int main(int argc, char** argv) {
     press(KEY_UNDO);
     assert(ro_count(&pat()) == 0 && "the take undoes in one go");
     puts("recording: notes at the playhead, on the grid, held lengths, one undo a take");
+
+    wipe(); forget();
+    pat().first = 2;
+    for (int i = 0; i < 49; ++i) tick(OP1F_CLOCK_TAPE, i == 0);
+    press(KEY_REC);
+    tick(OP1F_CLOCK_TAPE);
+    down = player[0].pos;
+    key(62, OP1F_DOWN, 3); key(62, OP1F_UP, 3);
+    frame();
+    assert(has(pat(), 2 * RO_BAR + on_grid(down, 2), 62) && ro_count(&pat()) == 1 && "REC lands in the loop, from its first bar");
+    stop_all();
+    wipe(); forget();
+    pat().first = 0;
+    puts("recording: a loop from a later bar records into that bar");
 
     press(KEY_REC);
     assert(own[0] == OWN_COUNT && shows("count-in") && shows("4") && "arming counts in a bar");
